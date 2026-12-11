@@ -2,6 +2,8 @@
 
 Dictate Bubble puts a mic button over any Android keyboard. Tap to record, then tap again to transcribe and insert the text. Touch and hold while recording to cancel. You can copy or retry past recordings in the app.
 
+Derived from [Dictate Keyboard](https://github.com/DevEmperor/DictateKeyboard) by DevEmperor (Apache-2.0). This project is not affiliated with or endorsed by its author.
+
 ## Setup on HyperOS or MIUI
 
 Autostart and the **No restrictions** battery mode are the main fix for the bubble disappearing.
