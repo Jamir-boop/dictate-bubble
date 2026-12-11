@@ -1,0 +1,36 @@
+package io.github.jamir_boop.dictatebubble
+
+import java.io.IOException
+import java.net.SocketTimeoutException
+
+internal fun clampPosition(value: Int, screen: Int, bubble: Int): Int =
+    value.coerceAtLeast(0).coerceAtMost((screen - bubble).coerceAtLeast(0))
+
+internal fun withLeadingSpace(text: String, before: CharSequence?): String =
+    if (before?.lastOrNull()?.isWhitespace() == false) " $text" else text
+
+internal fun enabledServices(list: String?): List<String> =
+    list.orEmpty().split(':').filter { it.isNotBlank() }
+
+internal fun updateEnabledServices(list: String?, component: String, add: Boolean): String {
+    val services = enabledServices(list).filterNot { it == component }.toMutableList()
+    if (add) services.add(component)
+    return services.joinToString(":")
+}
+
+internal fun endpoint(base: String, path: String): String = "${base.trimEnd('/')}/${path.trimStart('/')}"
+
+internal fun httpError(code: Int, body: String): String = "HTTP $code: ${body.take(300)}"
+
+internal fun exceptionError(error: Throwable): String = "${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+
+internal fun networkError(error: String, connected: Boolean): String =
+    if (connected) error else "No network: $error"
+
+internal fun shouldRetry(code: Int): Boolean = code == 429 || code in 500..599
+// A timeout already waited the full connect or read limit; repeating it only keeps the bubble busy.
+internal fun shouldRetry(error: Throwable): Boolean = error is IOException && error !is SocketTimeoutException
+
+internal fun redact(text: String, keys: List<String>): String =
+    keys.filter { it.isNotBlank() }.sortedByDescending { it.length }
+        .fold(text) { result, key -> result.replace(key, "[redacted]") }

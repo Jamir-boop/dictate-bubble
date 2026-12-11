@@ -1,35 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#4CAF50</color><!-- Green 500 -->
-    <color name="colorPrimaryDark">#388E3C</color><!-- Green 700 -->
-    <color name="colorAccent">#FF9800</color><!-- Orange 500 -->
-    <color name="colorAccentDark">#F57C00</color><!-- Orange 700 -->
-
-    <color name="colorSuccess">@color/colorPrimary</color><!-- Green 500 -->
-    <color name="textColorSuccess">#FFFFFF</color><!-- White -->
-    <color name="colorWarning">#FFFF00</color><!-- Yellow A200 -->
-    <color name="textColorWarning">#000000</color><!-- Black -->
-    <color name="colorError">#B00020</color><!-- Red 1000? -->
-    <color name="textColorError">#FFFFFF</color><!-- White -->
-
-    <color name="ic_app_icon_background">#4F576D</color><!-- Dictate icon background -->
-
-    <color name="cardViewBackgroundColor">#FFFFFF</color><!-- White -->
-    <color name="navigationBarColor">#000000</color><!-- Black -->
-    <color name="toolbarForegroundColor">#000000</color><!-- Black -->
-    <color name="windowBackground">#FAFAFA</color><!-- Gray 50 -->
-
-    <color name="florisApp_windowBackground">#FFFFFFFF</color>
-
-    <!-- Dictate floating button (issue #88): idle blue (matches the keyboard accent) and recording red -->
-    <color name="dictate_overlay_accent">#30B7E6</color>
-    <color name="dictate_overlay_recording">#EC6A5E</color>
-    <color name="dictate_overlay_icon">#FFFFFF</color>
-    <!-- Rewording (AI) ring tint and the brief success-flash green -->
-    <color name="dictate_overlay_rewording">#7C4DFF</color>
-    <color name="dictate_overlay_success">#43A047</color>
-    <!-- Neutral background for the secondary cancel button shown while recording -->
-    <color name="dictate_overlay_cancel">#4A4A4A</color>
-    <!-- Surface of the long-press rewording menu -->
-    <color name="dictate_overlay_menu_surface">#2D2D2D</color>
+    <color name="bubble_idle">#243B62</color>
+    <color name="bubble_red">#A32032</color>
+    <color name="bubble_amber">#815000</color>
+    <color name="bubble_green">#1E6B4B</color>
 </resources>
