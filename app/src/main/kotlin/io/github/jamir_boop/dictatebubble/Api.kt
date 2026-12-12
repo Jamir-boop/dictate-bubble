@@ -18,9 +18,8 @@ internal class Api(private val context: Context, private val config: Config) {
 
     fun transcribe(audio: File): Transcript {
         receivedResponse = false
-        val primary = parseBaseUrls(config.transcription.base).map { config.transcription.copy(base = it) }
-        require(primary.isNotEmpty()) { "Enter a transcription base URL" }
-        val providers = if (config.fallback.key.isBlank()) primary else primary + config.fallback
+        val providers = parseBaseUrls(config.transcription.base).map { config.transcription.copy(base = it) }
+        require(providers.isNotEmpty()) { "Enter a transcription base URL" }
         val multiple = providers.size > 1
         val errors = mutableListOf<Pair<String, String>>()
         for ((index, provider) in providers.withIndex()) {
@@ -30,8 +29,7 @@ internal class Api(private val context: Context, private val config: Config) {
                 require(url.host.isNotBlank()) { "Missing host" }
                 host = "${url.host}:${if (url.port == -1) url.defaultPort else url.port}"
                 val text = transcribe(audio, provider, multiple)
-                val note = if (index == primary.size) "via fallback ${url.host}" else "via $host"
-                return Transcript(text, redact(note, config.keys))
+                return Transcript(text, redact("via $host", config.keys))
             } catch (e: Exception) {
                 errors.add(host to detail(e))
                 val networkFailure = shouldFailOver(e)

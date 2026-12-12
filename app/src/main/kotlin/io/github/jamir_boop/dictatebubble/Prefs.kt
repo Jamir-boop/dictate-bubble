@@ -6,13 +6,12 @@ internal data class Provider(val base: String, val model: String, val key: Strin
 
 internal data class Config(
     val transcription: Provider,
-    val fallback: Provider,
     val language: String,
     val cleanupEnabled: Boolean,
     val cleanup: Provider,
     val prompt: String,
 ) {
-    val keys get() = listOf(transcription.key, fallback.key, cleanup.key)
+    val keys get() = listOf(transcription.key, cleanup.key)
 }
 
 internal class Prefs(context: Context) {
@@ -20,7 +19,6 @@ internal class Prefs(context: Context) {
 
     fun config() = Config(
         Provider(read("base", GROQ), read("model", WHISPER), read("key")),
-        Provider(read("fallbackBase", GROQ), read("fallbackModel", WHISPER), read("fallbackKey")),
         read("language"),
         store.getBoolean("cleanupEnabled", false),
         Provider(read("cleanupBase", GROQ), read("cleanupModel", "openai/gpt-oss-120b"), read("cleanupKey")),
@@ -32,9 +30,6 @@ internal class Prefs(context: Context) {
             .putString("base", config.transcription.base)
             .putString("model", config.transcription.model)
             .putString("key", config.transcription.key)
-            .putString("fallbackBase", config.fallback.base)
-            .putString("fallbackModel", config.fallback.model)
-            .putString("fallbackKey", config.fallback.key)
             .putString("language", config.language)
             .putBoolean("cleanupEnabled", config.cleanupEnabled)
             .putString("cleanupBase", config.cleanup.base)

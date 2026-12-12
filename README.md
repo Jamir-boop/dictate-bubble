@@ -29,9 +29,7 @@ In **Base URLs (tried in order)**, separate addresses with spaces, commas, or ne
 http://192.168.18.4:8330/v1 http://192.168.196.148:8330/v1
 ```
 
-All primary addresses use the same model and key. The app tries the next address only after a network failure. An HTTP error stops the search.
-
-To enable **Fallback**, enter its API key. If no primary address answers, the app sends audio directly to the fallback provider (Groq by default, with `whisper-large-v3-turbo`). Leave the fallback key blank to keep this off.
+All addresses use the same model and key. The app tries the next address only after a network failure. An HTTP error stops the search.
 
 At startup and when a network or VPN becomes available, the app retries network failures from the last 24 hours, up to three times per recording. It copies recovered text to the clipboard and shows a notification. It does not insert this text into the active field.
 
