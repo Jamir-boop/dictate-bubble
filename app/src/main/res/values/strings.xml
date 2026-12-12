@@ -51,6 +51,10 @@
     <string name="clear">Clear</string>
     <string name="settings">Settings</string>
     <string name="transcription">Transcription</string>
+    <string name="base_urls">Base URLs (tried in order)</string>
+    <string name="fallback">Fallback (when no base URL answers)</string>
+    <string name="recovered">Dictation recovered</string>
+    <string name="recovered_note">recovered automatically, copied to clipboard</string>
     <string name="base_url">Base URL</string>
     <string name="model">Model</string>
     <string name="api_key">API key</string>

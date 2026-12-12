@@ -23,6 +23,18 @@ Autostart and the **No restrictions** battery mode are the main fix for the bubb
 
 Enter an OpenAI-compatible base URL, model and API key, then save. The default transcription provider is Groq. Leave the language blank for automatic detection. Optional cleanup sends the transcript to a separate chat endpoint. If cleanup fails, the app uses the original transcript.
 
+In **Base URLs (tried in order)**, separate addresses with spaces, commas, or new lines. For example, to try home Wi-Fi before ZeroTier, enter:
+
+```text
+http://192.168.18.4:8330/v1 http://192.168.196.148:8330/v1
+```
+
+All primary addresses use the same model and key. The app tries the next address only after a network failure. An HTTP error stops the search.
+
+To enable **Fallback**, enter its API key. If no primary address answers, the app sends audio directly to the fallback provider (Groq by default, with `whisper-large-v3-turbo`). Leave the fallback key blank to keep this off.
+
+At startup and when a network or VPN becomes available, the app retries network failures from the last 24 hours, up to three times per recording. It copies recovered text to the clipboard and shows a notification. It does not insert this text into the active field.
+
 Recordings and history stay on the device except for data sent to the providers you select. Use HTTPS unless you trust the network and the server.
 
 ## Build

@@ -15,11 +15,21 @@ internal data class Item(
     val text: String = "",
     val error: String = "",
     val note: String = "",
+    val networkFailure: Boolean = false,
+    val autoRetries: Int = 0,
 ) {
     fun json() = JSONObject().put("id", id).put("createdAt", createdAt).put("audio", audio)
         .put("durationMs", durationMs).put("status", status.name).put("text", text)
         .put("error", error).put("note", note)
+        .put("networkFailure", networkFailure).put("autoRetries", autoRetries)
 }
+
+internal fun itemFromJson(field: (String) -> Any?) = Item(
+    field("id") as String, (field("createdAt") as Number).toLong(), field("audio") as String,
+    (field("durationMs") as Number).toLong(), Status.valueOf(field("status") as String),
+    field("text") as? String ?: "", field("error") as? String ?: "", field("note") as? String ?: "",
+    field("networkFailure") == true, (field("autoRetries") as? Number)?.toInt() ?: 0,
+)
 
 internal class History(private val root: File, private val onDamaged: (Exception) -> Unit) {
     private val file = File(root, "history.json")
@@ -31,8 +41,7 @@ internal class History(private val root: File, private val onDamaged: (Exception
             val array = JSONArray(file.readText())
             List(array.length()) { index ->
                 val row = array.getJSONObject(index)
-                Item(row.getString("id"), row.getLong("createdAt"), row.getString("audio"), row.getLong("durationMs"),
-                    Status.valueOf(row.getString("status")), row.optString("text"), row.optString("error"), row.optString("note"))
+                itemFromJson(row::opt)
             }
         } catch (e: Exception) {
             // A damaged or newer-format history must never block recording; keep it aside for inspection.

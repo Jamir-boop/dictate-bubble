@@ -53,4 +53,49 @@ class HelpersTest {
         assertFalse(shouldRetry(IllegalArgumentException()))
         assertFalse(shouldRetry(SocketTimeoutException()))
     }
+
+    @Test fun baseUrlsKeepFirstOccurrenceAndOrder() {
+        val lan = "http://lan:8330/v1"
+        val vpn = "http://vpn:8330/v1"
+        assertEquals(listOf(lan), parseBaseUrls(lan))
+        assertEquals(listOf(lan, vpn, "https://third"), parseBaseUrls("  $lan,,$vpn\n$lan\thttps://third  "))
+        assertEquals(listOf(lan, vpn), parseBaseUrls("$lan\u00a0$vpn"))
+        assertTrue(parseBaseUrls(" ,\n ").isEmpty())
+    }
+
+    @Test fun networkFailuresAdvanceButHttpResponsesStop() {
+        assertTrue(shouldFailOver(SocketTimeoutException()))
+        assertTrue(shouldFailOver(ConnectException()))
+        assertTrue(shouldFailOver(IOException()))
+        for (code in listOf(401, 429, 500)) assertFalse(shouldFailOver(Api.HttpFailure(code, "error")))
+        assertFalse(shouldFailOver(IllegalArgumentException()))
+    }
+
+    @Test fun errorsHaveOneLinePerEndpointAndOneNetworkPrefix() {
+        val errors = listOf("lan:8330" to exceptionError(ConnectException("refused")),
+            "vpn:8330" to httpError(503, "not\r\nready"))
+        assertEquals("No network: lan:8330: ConnectException: refused\nvpn:8330: HTTP 503: not ready",
+            networkError(endpointErrors(errors), false))
+    }
+
+    @Test fun oldJsonFieldsDefaultToNoAutomaticRetry() {
+        val old = mapOf("id" to "a", "createdAt" to 123L, "audio" to "a.ogg", "durationMs" to 500,
+            "status" to "FAILED", "error" to "timeout")
+        val item = itemFromJson(old::get)
+        assertFalse(item.networkFailure)
+        assertEquals(0, item.autoRetries)
+        val updated = old + mapOf("networkFailure" to true, "autoRetries" to 2)
+        assertEquals(item.copy(networkFailure = true, autoRetries = 2), itemFromJson(updated::get))
+    }
+
+    @Test fun onlyRecentNetworkFailuresWithAttemptsLeftAreRetriedNewestFirst() {
+        val now = 100_000_000L
+        val item = Item("a", now, "a.ogg", 500, Status.FAILED, networkFailure = true, autoRetries = 2)
+        val excluded = listOf(item.copy(status = Status.DONE), item.copy(networkFailure = false),
+            item.copy(autoRetries = 3), item.copy(createdAt = now - 86_400_001), item.copy(createdAt = now + 1))
+        assertEquals(null, nextAutoRetry(excluded, now))
+        val oldest = item.copy(createdAt = now - 86_400_000)
+        assertEquals(oldest, nextAutoRetry(excluded + oldest, now))
+        assertEquals(item, nextAutoRetry(listOf(oldest, item, oldest), now))
+    }
 }

@@ -60,8 +60,31 @@ internal class Dictation(private val app: App) {
     fun canRetry(item: Item): Boolean = !busy && app.bubble?.recording != true &&
         item.status != Status.RECORDING && audio(item).length() > 0
 
-    private fun start(id: String, recording: Item? = null) {
+    // Try each recording only once per network event.
+    private val attempted = mutableSetOf<String>()
+    private val resumeRetries = Runnable { app.safe("Continue network retries") { retryNext() } }
+    private var auto = false
+
+    fun retryPendingNetworkFailures() {
+        attempted.clear()
+        retryNext()
+    }
+
+    private fun retryNext() {
+        app.main.removeCallbacks(resumeRetries)
+        val candidates = items.filter { it.networkFailure && it.id !in attempted && audio(it).length() > 0 }
+        val item = nextAutoRetry(candidates, System.currentTimeMillis()) ?: return
+        if (busy || app.bubble?.recording == true) {
+            app.main.postDelayed(resumeRetries, 30_000)
+            return
+        }
+        attempted.add(item.id)
+        start(item.id, automatic = true)
+    }
+
+    private fun start(id: String, recording: Item? = null, automatic: Boolean = false) {
         if (busy) return
+        auto = automatic
         busy = true
         lastResult = null
         app.changed()
@@ -74,25 +97,27 @@ internal class Dictation(private val app: App) {
                     finish(Status.FAILED)
                     return@work
                 }
-                item = source.copy(status = Status.TRANSCRIBING, error = "")
+                item = source.copy(status = Status.TRANSCRIBING, error = "", networkFailure = false,
+                    autoRetries = if (automatic) source.autoRetries + 1 else source.autoRetries)
                 publish(history.put(item))
                 val config = app.prefs.config()
                 val api = Api(app, config)
-                val raw = try {
+                val transcript = try {
                     require(audio(source).length() > 0) { app.getString(R.string.audio_missing) }
                     api.transcribe(audio(source))
                 } catch (e: Exception) {
                     val error = api.describe(e)
                     app.log(error, failure = true)
-                    fail(item, error)
+                    fail(item.copy(networkFailure = e is Api.TranscriptionFailure && e.networkFailure), error)
                     return@work
                 }
-                var note = ""
+                val raw = transcript.text
+                var note = transcript.note
                 val text = if (config.cleanupEnabled && raw.isNotEmpty()) {
                     try {
                         api.clean(raw)
                     } catch (e: Exception) {
-                        note = app.getString(R.string.cleanup_failed, api.describe(e))
+                        note += "\n" + app.getString(R.string.cleanup_failed, api.describe(e))
                         app.log(note, failure = true)
                         raw
                     }
@@ -112,6 +137,10 @@ internal class Dictation(private val app: App) {
         val destination = try {
             if (result.text.isEmpty()) {
                 app.getString(R.string.empty_transcript)
+            } else if (auto) {
+                app.copy(result.text, showToast = false)
+                app.safe("Recovery notification") { app.notifications.recovered(result.id, result.text) }
+                app.getString(R.string.recovered_note)
             } else {
                 app.bubble?.insert(result.text, retry) ?: run {
                     app.copy(result.text)
@@ -151,6 +180,7 @@ internal class Dictation(private val app: App) {
         lastResult = result
         busy = false
         app.changed()
+        if (auto) retryNext()
     }
 
     private fun publish(rows: List<Item>) = onMain("Publish history") {

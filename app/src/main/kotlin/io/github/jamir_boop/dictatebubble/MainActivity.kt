@@ -118,10 +118,15 @@ class MainActivity : Activity() {
         heading(R.string.transcription, 16)
         val urlInput = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         val passwordInput = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        val base = field(R.string.base_url, config.transcription.base, urlInput)
+        val base = field(R.string.base_urls, config.transcription.base,
+            urlInput or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         val model = field(R.string.model, config.transcription.model)
         val key = field(R.string.api_key, config.transcription.key, passwordInput)
         val language = field(R.string.language, config.language)
+        heading(R.string.fallback, 16)
+        val fallbackBase = field(R.string.base_url, config.fallback.base, urlInput)
+        val fallbackModel = field(R.string.model, config.fallback.model)
+        val fallbackKey = field(R.string.api_key, config.fallback.key, passwordInput)
         val cleanupEnabled = Switch(this).apply {
             setText(R.string.cleanup)
             isChecked = config.cleanupEnabled
@@ -133,7 +138,8 @@ class MainActivity : Activity() {
         val cleanupKey = field(R.string.api_key, config.cleanup.key, passwordInput)
         val prompt = field(R.string.prompt, config.prompt, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
         button(body, R.string.save) {
-            app.prefs.save(Config(Provider(base.value(), model.value(), key.value()), language.value(),
+            app.prefs.save(Config(Provider(base.text.toString(), model.value(), key.value()),
+                Provider(fallbackBase.value(), fallbackModel.value(), fallbackKey.value()), language.value(),
                 cleanupEnabled.isChecked, Provider(cleanupBase.value(), cleanupModel.value(), cleanupKey.value()), prompt.value()))
             Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show()
         }

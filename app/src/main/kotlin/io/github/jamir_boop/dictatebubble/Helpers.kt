@@ -34,3 +34,17 @@ internal fun shouldRetry(error: Throwable): Boolean = error is IOException && er
 internal fun redact(text: String, keys: List<String>): String =
     keys.filter { it.isNotBlank() }.sortedByDescending { it.length }
         .fold(text) { result, key -> result.replace(key, "[redacted]") }
+
+internal fun parseBaseUrls(text: String): List<String> =
+    text.split(Regex("[,\\s\\p{Z}]+")).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+internal fun shouldFailOver(error: Throwable): Boolean =
+    error is IOException && error !is java.net.MalformedURLException && error !is java.io.FileNotFoundException
+
+internal fun endpointErrors(errors: List<Pair<String, String>>): String =
+    errors.joinToString("\n") { (host, error) -> "$host: ${error.replace(Regex("[\\r\\n]+"), " ")}" }
+
+internal fun nextAutoRetry(items: List<Item>, now: Long): Item? = items.filter {
+    it.status == Status.FAILED && it.networkFailure && it.autoRetries < 3 &&
+        now - it.createdAt in 0..86_400_000L
+}.maxByOrNull { it.createdAt }

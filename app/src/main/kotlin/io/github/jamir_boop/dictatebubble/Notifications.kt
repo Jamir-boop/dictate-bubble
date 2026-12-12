@@ -35,6 +35,8 @@ internal class Notifications(private val app: App) {
         post(id, 3, status(R.string.transcription_failed, error).addAction(action).build())
     }
 
+    fun recovered(id: String, text: String) = post(id, 5, status(R.string.recovered, text).build())
+
     fun clearFailure(id: String) = manager.cancel(id, 3)
 
     fun serviceOff() {

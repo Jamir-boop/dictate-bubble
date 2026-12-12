@@ -3,6 +3,10 @@ package io.github.jamir_boop.dictatebubble
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -39,7 +43,25 @@ class App : Application() {
         }
         safe("Notification channels") { notifications.createChannels() }
         safe("History startup") { dictation.recover() }
+        safe("Retry on startup") { scheduleRetry() }
+        safe("Watch network availability") {
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .build()
+            getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request,
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) = safe("Network available") { scheduleRetry() }
+                }, main)
+        }
         safe("Schedule watchdog") { Watchdog.schedule(this) }
+    }
+
+    private val retry = Runnable { safe("Retry network failures") { dictation.retryPendingNetworkFailures() } }
+
+    private fun scheduleRetry() {
+        main.removeCallbacks(retry)
+        main.postDelayed(retry, 5_000)
     }
 
     internal inline fun safe(label: String, action: () -> Unit) {
@@ -85,9 +107,9 @@ class App : Application() {
         onChanged.toList().forEach { listener -> safe("State listener", listener) }
     }
 
-    internal fun copy(text: String) {
+    internal fun copy(text: String, showToast: Boolean = true) {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text))
-        Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
+        if (showToast) Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
     }
 }
 
