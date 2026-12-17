@@ -52,14 +52,15 @@
     <string name="state_will_retry">Will retry (%1$d of 3)</string>
     <string name="state_failed">Failed</string>
     <string name="state_recording">Recording</string>
-    <string name="state_done_symbol" translatable="false">□ %1$s</string>
-    <string name="state_progress_symbol" translatable="false">● %1$s</string>
-    <string name="state_failure_symbol" translatable="false">△ %1$s</string>
-    <string name="row_meta" translatable="false">%1$s · %2$.1f s · %3$s</string>
+    <string name="state_done_symbol" translatable="false">□\u00A0%1$s</string>
+    <string name="state_progress_symbol" translatable="false">●\u00A0%1$s</string>
+    <string name="state_failure_symbol" translatable="false">△\u00A0%1$s</string>
+    <string name="row_timing" translatable="false">%1$s · %2$.1f s</string>
     <string name="status_ready">Ready</string>
     <string name="status_ready_detail">The bubble appears when your keyboard opens.</string>
     <string name="service_off_title">The bubble is off.</string>
-    <string name="service_off_detail">Turn it on in Accessibility settings to dictate.</string>
+    <string name="service_off_detail">Choose Dictate Bubble there and turn it on.</string>
+    <string name="open_accessibility_settings">Open Accessibility settings</string>
     <string name="turn_on">Turn on</string>
     <string name="service_stopped_title">The bubble stopped.</string>
     <string name="service_stopped_detail">Android stopped it. Allow Autostart so it can come back.</string>
@@ -75,11 +76,12 @@
     <string name="battery_limited_detail">Remove them so Android does not stop the bubble.</string>
     <string name="remove_limits">Remove limits</string>
     <plurals name="pending_retries">
-        <item quantity="one">%1$d dictation will retry automatically when you are online</item>
-        <item quantity="other">%1$d dictations will retry automatically when you are online</item>
+        <item quantity="one">%1$d dictation will be sent again when the network changes</item>
+        <item quantity="other">%1$d dictations will be sent again when the network changes</item>
     </plurals>
     <string name="copy_dictation">Copy dictation from %1$s</string>
     <string name="retry_dictation">Retry dictation from %1$s</string>
+    <string name="will_retry_note">Your recording is saved. It will be sent again when the network changes.</string>
     <string name="cleanup_failed_note">Cleanup failed, original text kept</string>
     <string name="recovered_note_at">Recovered to clipboard at %1$s</string>
     <string name="saves_automatically">Saves automatically</string>
@@ -106,13 +108,14 @@
     <string name="notifications">Notifications</string>
     <string name="battery">Battery</string>
     <string name="autostart">Autostart</string>
-    <string name="self_heal">Self-heal</string>
-    <string name="granted">Granted</string>
+    <string name="self_heal_optional">Restart after a crash (optional)</string>
+    <string name="self_heal_how">Run this once from a computer:</string>
+    <string name="copy_command">Copy command</string>
+    <string name="collapsed">Collapsed</string>
+    <string name="expanded">Expanded</string>
     <string name="not_granted">Not granted</string>
-    <string name="running">Running</string>
     <string name="off">Off</string>
     <string name="stopped">Stopped</string>
-    <string name="no_restrictions">No restrictions</string>
     <string name="restricted">Restricted</string>
     <string name="opened">Opened</string>
     <string name="open_settings">Open settings</string>
@@ -124,6 +127,8 @@
     <string name="no_errors">No errors.</string>
     <string name="copy_log">Copy log</string>
     <string name="clear">Clear</string>
+    <string name="clear_log_title">Clear the error log?</string>
+    <string name="clear_log_detail">This cannot be undone.</string>
     <string name="autostart_required">On HyperOS, allow Autostart so the bubble can restart if Android stops the app.</string>
     <string name="not_opened">Not opened</string>
     <string name="recovered_legacy">Recovered to clipboard</string>

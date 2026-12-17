@@ -2,6 +2,7 @@ package io.github.jamir_boop.dictatebubble
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -26,6 +27,8 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
+import java.text.DateFormat
+import java.util.Date
 
 class MainActivity : Activity() {
     private enum class Screen { HOME, HISTORY, SETTINGS, DETAILS }
@@ -109,7 +112,7 @@ class MainActivity : Activity() {
         homeRows = column(this).also { body.addView(it) }
         emptyHome = text(this, color = R.color.ink2).apply { setText(R.string.history_empty) }
         body.addView(emptyHome)
-        allDictations = rowButton(this, getString(R.string.all_dictations), chevron = true) { showHistory() }
+        allDictations = rowButton(this, getString(R.string.all_dictations), chevron = true) { showHistory(false) }
         body.addView(allDictations)
     }
 
@@ -132,7 +135,7 @@ class MainActivity : Activity() {
             val row = homeRows.getChildAt(index) as? DictationRow ?: DictationRow(this).also { homeRows.addView(it) }
             row.bind(items[index])
         }
-        emptyHome.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        emptyHome.visibility = if (items.isEmpty() && app.dictation.loaded) View.VISIBLE else View.GONE
         allDictations.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
     }
 
@@ -142,14 +145,14 @@ class MainActivity : Activity() {
         if (preview) {
             readyStatus(parent)
         } else if (!health.enabled) {
-            parent.addView(statusBand(R.string.service_off_title, R.string.service_off_detail, R.string.turn_on, failure = true) {
+            parent.addView(statusBand(R.string.service_off_title, R.string.service_off_detail, R.string.open_accessibility_settings, failure = true) {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             })
         } else if (!health.running) {
             val restarting = health.selfHeal && watchdogAwaiting
             parent.addView(statusBand(R.string.service_stopped_title,
                 if (restarting) R.string.service_restarting_detail else R.string.service_stopped_detail,
-                if (restarting) null else if (health.selfHeal) R.string.turn_on else R.string.open_autostart, failure = true) {
+                if (restarting) null else if (health.selfHeal) R.string.open_accessibility_settings else R.string.open_autostart, failure = true) {
                 if (health.selfHeal) startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) else openAutostart()
             })
         } else if (!health.microphone) {
@@ -167,10 +170,10 @@ class MainActivity : Activity() {
         } else readyStatus(parent)
         val now = System.currentTimeMillis()
         val pending = app.dictation.items.count { app.dictation.willRetry(it, now) }
-        if (pending > 0) parent.addView(text(this, 14f, R.color.gold).apply {
-            text = resources.getQuantityString(R.plurals.pending_retries, pending, pending)
-            setPadding(0, dp(12), 0, 0)
-        })
+        if (pending > 0) parent.addView(rowButton(this, getString(R.string.state_progress_symbol,
+            resources.getQuantityString(R.plurals.pending_retries, pending, pending)), chevron = true) { showHistory(true) }.apply {
+            setTextColor(getColor(R.color.gold))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
     }
 
     private fun readyStatus(parent: LinearLayout) {
@@ -180,9 +183,9 @@ class MainActivity : Activity() {
         parent.addView(text(this, 14f, R.color.ink2).apply { setText(R.string.status_ready_detail) })
     }
 
-    private fun showHistory() {
+    private fun showHistory(attention: Boolean) {
         screen = Screen.HISTORY
-        attentionOnly = false
+        attentionOnly = attention
         root.removeAllViews()
         root.addView(topBar(getString(R.string.history), back = true))
         val body = column(this)
@@ -250,14 +253,14 @@ class MainActivity : Activity() {
         val key = labeledField(body, R.string.api_key, config.transcription.key, type = password)
         val language = labeledField(body, R.string.language, config.language, R.string.language_helper)
         body.addView(sectionTitle(this, R.string.section_cleanup))
+        val checkedStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         val cleanupEnabled = Switch(this).apply {
             setText(R.string.cleanup)
             setTextColor(getColor(R.color.text))
             minHeight = dp(48)
-            thumbTintList = ColorStateList.valueOf(getColor(R.color.line2))
             isChecked = config.cleanupEnabled
-            trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(getColor(R.color.text), getColor(R.color.ink2)))
+            thumbTintList = ColorStateList(checkedStates, intArrayOf(getColor(R.color.text), getColor(R.color.muted)))
+            trackTintList = ColorStateList(checkedStates, intArrayOf(getColor(R.color.ink2), getColor(R.color.line2)))
         }
         body.addView(cleanupEnabled)
         val cleanupFields = column(this).also { body.addView(it) }
@@ -301,32 +304,54 @@ class MainActivity : Activity() {
         val container = setupContainer ?: return
         container.removeAllViews()
         val serviceOn = health.running && health.enabled
-        val count = listOf(serviceOn, health.microphone, health.notifications, health.battery,
-            health.autostart, health.selfHeal).count { !it }
+        // Self-heal is optional, so it never counts.
+        val count = listOf(serviceOn, health.microphone, health.notifications, health.battery, health.autostart).count { !it }
         val summary = if (count == 0) getString(R.string.all_good) else resources.getQuantityString(R.plurals.needs_attention, count, count)
         val summaryText = getString(if (count == 0) R.string.state_done_symbol else R.string.state_progress_symbol, summary)
         val summaryRow = rowButton(this, summaryText) {
             settingsExpanded = !settingsExpanded
             refreshPhoneSetup(health)
-        }.apply { setTextColor(getColor(if (count == 0) R.color.text else R.color.gold)) }
+        }.apply {
+            setTextColor(getColor(if (count == 0) R.color.text else R.color.gold))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (settingsExpanded) R.drawable.ic_chevron_open else R.drawable.ic_chevron, 0)
+            stateDescription = getString(if (settingsExpanded) R.string.expanded else R.string.collapsed)
+        }
         container.addView(summaryRow)
         if (!settingsExpanded) return
-        container.addView(checkRow(R.string.accessibility, if (serviceOn) R.string.running else if (health.enabled) R.string.stopped else R.string.off,
-            if (!serviceOn) R.string.turn_on else null) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
-        container.addView(checkRow(R.string.microphone, if (health.microphone) R.string.granted else R.string.not_granted,
-            if (!health.microphone) R.string.allow_microphone else null) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })
-        container.addView(checkRow(R.string.notifications, if (health.notifications) R.string.granted else R.string.not_granted,
-            if (!health.notifications) R.string.allow_notifications else null) { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) })
-        container.addView(checkRow(R.string.battery, if (health.battery) R.string.no_restrictions else R.string.restricted,
-            if (!health.battery) R.string.remove_limits else null) { requestBatteryExemption() })
-        container.addView(checkRow(R.string.autostart, if (health.autostart) R.string.opened else R.string.not_opened, R.string.open_settings, ::openAutostart))
-        container.addView(text(this, 14f, R.color.ink2).apply { setText(R.string.autostart_required) })
-        container.addView(checkRow(R.string.self_heal, if (health.selfHeal) R.string.granted else R.string.not_granted))
-        if (!health.selfHeal) container.addView(text(this, 13f, R.color.ink2).apply {
-            setText(R.string.grant_command)
-            setTextIsSelectable(true)
-            setPadding(0, dp(8), 0, 0)
-        })
+        val rows = column(this).apply {
+            dividerDrawable = getDrawable(R.drawable.row_divider)
+            showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+        }
+        container.addView(rows)
+        if (!serviceOn) rows.addView(checkRow(R.string.accessibility, if (health.enabled) R.string.stopped else R.string.off,
+            R.string.turn_on) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        if (!health.microphone) rows.addView(checkRow(R.string.microphone, R.string.not_granted,
+            R.string.allow_microphone) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })
+        if (!health.notifications) rows.addView(checkRow(R.string.notifications, R.string.not_granted,
+            R.string.allow_notifications) { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) })
+        if (!health.battery) rows.addView(checkRow(R.string.battery, R.string.restricted, R.string.remove_limits) { requestBatteryExemption() })
+        rows.addView(checkRow(R.string.autostart, if (health.autostart) R.string.opened else R.string.not_opened, R.string.open_settings,
+            listOf(text(this, 14f, R.color.muted).apply { setText(R.string.autostart_required); setPadding(0, dp(4), 0, 0) }), ::openAutostart))
+        if (!health.selfHeal) {
+            val command = text(this, 13f, R.color.ink2).apply {
+                setText(R.string.grant_command)
+                typeface = Typeface.MONOSPACE
+                setTextIsSelectable(true)
+                setPadding(0, dp(4), 0, 0)
+            }
+            lateinit var copy: Button
+            val resetCopy = Runnable { copy.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0) }
+            copy = actionButton(this, R.string.copy_command) {
+                app.copy(command.text.toString(), showToast = false)
+                copy.removeCallbacks(resetCopy)
+                copy.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_check, 0, 0, 0)
+                @Suppress("DEPRECATION")
+                copy.announceForAccessibility(getString(R.string.copied_announcement))
+                copy.postDelayed(resetCopy, 2_000)
+            }
+            rows.addView(checkRow(getString(R.string.self_heal_optional), copy,
+                listOf(text(this, 14f, R.color.muted).apply { setText(R.string.self_heal_how); setPadding(0, dp(4), 0, 0) }, command)))
+        }
     }
 
     private fun refreshLogSummary(parent: LinearLayout) {
@@ -352,23 +377,44 @@ class MainActivity : Activity() {
         screen = Screen.DETAILS
         root.removeAllViews()
         root.addView(topBar(getString(R.string.error_log), back = true))
-        val log = text(this, 13f, R.color.ink2).apply {
-            typeface = Typeface.MONOSPACE
-            setTextIsSelectable(true)
+        val log = column(this).apply {
+            dividerDrawable = getDrawable(R.drawable.row_divider)
+            showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
         }
         root.addView(ScrollView(this).apply { addView(log) }, matchWidth(1f))
-        val copy = actionButton(this, R.string.copy_log, primary = true) { app.copy(log.text.toString(), showToast = false) }
+        var raw = ""
+        val copy = actionButton(this, R.string.copy_log, primary = true) { app.copy(raw, showToast = false) }
         copy.isEnabled = false
-        val clear = actionButton(this, R.string.clear) {
-            app.diagnostics.execute {
-                app.safe("Clear log") {
-                    app.clearLog()
-                    app.main.post {
-                        log.setText(R.string.no_errors)
-                        copy.isEnabled = false
-                    }
-                }
+        fun showLog(entries: List<String>) {
+            raw = entries.joinToString("\n\n")
+            copy.isEnabled = entries.isNotEmpty()
+            log.removeAllViews()
+            if (entries.isEmpty()) log.addView(text(this, 13f, R.color.ink2).apply { setText(R.string.no_errors) })
+            val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+            for (entry in entries) {
+                val (time, message) = logEntry(entry)
+                log.addView(column(this).apply {
+                    setPadding(0, dp(12), 0, dp(12))
+                    if (time != null) addView(text(this@MainActivity, 13f, R.color.muted).apply { text = format.format(Date.from(time)) })
+                    addView(text(this@MainActivity, 13f, R.color.ink2).apply {
+                        text = message
+                        typeface = Typeface.MONOSPACE
+                        setTextIsSelectable(true)
+                    })
+                })
             }
+        }
+        val clear = actionButton(this, R.string.clear) {
+            AlertDialog.Builder(this).setTitle(R.string.clear_log_title).setMessage(R.string.clear_log_detail)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.clear) { _, _ ->
+                    app.diagnostics.execute {
+                        app.safe("Clear log") {
+                            app.clearLog()
+                            app.main.post { showLog(emptyList()) }
+                        }
+                    }
+                }.show()
         }
         val stack = resources.configuration.fontScale >= 1.5f
         root.addView(column(this, stack).apply {
@@ -381,11 +427,8 @@ class MainActivity : Activity() {
         })
         app.diagnostics.execute {
             app.safe("Read log") {
-                val entries = app.crashText()
-                app.main.post {
-                    log.text = entries.ifEmpty { getString(R.string.no_errors) }
-                    copy.isEnabled = entries.isNotEmpty()
-                }
+                val entries = app.crashEntries()
+                app.main.post { showLog(entries) }
             }
         }
     }
@@ -420,12 +463,23 @@ class MainActivity : Activity() {
         if (button != null) addView(actionButton(this@MainActivity, button, true, onAction), matchWidth())
     }
 
-    private fun checkRow(label: Int, state: Int, action: Int? = null, onAction: (() -> Unit)? = null) = column(this).apply {
-        minimumHeight = dp(48)
-        gravity = Gravity.CENTER_VERTICAL
-        addView(text(this@MainActivity).apply { text = getString(R.string.row_detail, getString(label), getString(state)) })
-        if (action != null) addView(actionButton(this@MainActivity, action, false, onAction ?: {}),
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END })
+    private fun checkRow(label: Int, state: Int, action: Int, details: List<View> = emptyList(), onAction: () -> Unit) =
+        checkRow(getString(R.string.row_detail, getString(label), getString(state)), actionButton(this, action, false, onAction), details)
+
+    // One check: words on the left, its button on the right (below them at large font).
+    private fun checkRow(title: String, button: View, details: List<View>): LinearLayout {
+        val stack = resources.configuration.fontScale >= 1.5f
+        return column(this, stack).apply {
+            isBaselineAligned = false
+            setPadding(0, dp(12), 0, dp(12))
+            addView(column(this@MainActivity).apply {
+                addView(text(this@MainActivity).apply { text = title })
+                details.forEach(::addView)
+            }, if (stack) matchWidth() else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                if (stack) topMargin = dp(8) else marginStart = dp(12)
+            })
+        }
     }
 
     private fun navigateBack() {
@@ -463,7 +517,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun EditText.value() = text.toString()
+    private fun EditText.value() = text.toString().trim()
     private fun matchWidth(weight: Float = 0f) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
         if (weight == 0f) LinearLayout.LayoutParams.WRAP_CONTENT else 0, weight)
 }

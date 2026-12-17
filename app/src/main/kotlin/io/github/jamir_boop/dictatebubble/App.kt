@@ -100,9 +100,9 @@ class App : Application() {
 
     internal fun logEntryCount(): Int = synchronized(logLock) { readLog().length() }
 
-    internal fun crashText(): String = synchronized(logLock) {
+    internal fun crashEntries(): List<String> = synchronized(logLock) {
         val entries = readLog()
-        (0 until entries.length()).joinToString("\n\n") { entries.getString(it) }
+        List(entries.length()) { entries.getString(it) }
     }
 
     internal fun clearLog() = synchronized(logLock) { writeAtomically(logFile, "[]") }

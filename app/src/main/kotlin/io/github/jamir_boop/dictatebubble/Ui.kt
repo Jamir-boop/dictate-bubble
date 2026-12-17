@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.text.InputType
 import android.text.SpannableString
 import android.text.TextUtils
@@ -16,13 +17,20 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.text.DateFormat
+import java.time.Instant
 import java.util.Date
 
 internal fun configFromForm(stored: Config, transcription: Provider, language: String, cleanupEnabled: Boolean,
     cleanup: Provider, prompt: String) = Config(transcription, language, cleanupEnabled,
     if (cleanupEnabled) cleanup else stored.cleanup, if (cleanupEnabled) prompt else stored.prompt)
 
-internal enum class DictationState { INSERTED, COPIED, SENDING, WILL_RETRY, FAILED, RECORDING }
+// DONE: delivered, but the stored note does not say how (for example an insertion error).
+internal enum class DictationState { INSERTED, COPIED, DONE, SENDING, WILL_RETRY, FAILED, RECORDING }
+
+// History stores these note texts (strings.xml, en and es); HelpersTest checks that they still match.
+internal val insertedNotes = setOf("inserted with input connection", "insertado con la conexión de entrada",
+    "inserted with ACTION_SET_TEXT", "insertado con ACTION_SET_TEXT")
+internal val copiedNotes = setOf("copied to clipboard", "copiado al portapapeles")
 
 // History stores the destination as the last line, in the language used at delivery.
 internal fun Item.recoveryTime(): String? {
@@ -40,12 +48,26 @@ internal fun itemState(item: Item, willRetry: Boolean = item.pendingRetry(System
     Status.RECORDED, Status.TRANSCRIBING -> DictationState.SENDING
     Status.FAILED -> if (willRetry) DictationState.WILL_RETRY else DictationState.FAILED
     Status.DONE -> when (item.note.substringAfterLast('\n')) {
-        "copied to clipboard", "copiado al portapapeles" -> DictationState.COPIED
-        else -> if (item.recoveryTime() != null) DictationState.COPIED else DictationState.INSERTED
+        in insertedNotes -> DictationState.INSERTED
+        in copiedNotes -> DictationState.COPIED
+        else -> if (item.recoveryTime() != null) DictationState.COPIED else DictationState.DONE
     }
 }
 
-internal fun needsAttention(item: Item) = item.status == Status.FAILED || item.recoveryTime() != null
+// Failed and will-retry items; recovered ones stay in All and on Home.
+internal fun needsAttention(item: Item) = item.status == Status.FAILED
+
+// Log entries start with Instant.toString(); entries without it keep their whole text.
+internal fun logEntry(entry: String): Pair<Instant?, String> {
+    val stamp = entry.substringBefore(' ')
+    return try {
+        Instant.parse(stamp) to entry.substringAfter(' ')
+    } catch (_: Exception) {
+        null to entry
+    }
+}
+
+internal fun rowTextLines(context: Context) = if (context.resources.configuration.fontScale >= 1.3f) 4 else 2
 
 internal fun panel(context: Context, color: Int = R.color.panel, stroke: Int = R.color.border) = GradientDrawable().apply {
     setColor(context.getColor(color))
@@ -112,8 +134,11 @@ internal fun labeledField(parent: LinearLayout, title: Int, value: String, helpe
     textSize = 16f
     setText(value)
     minHeight = context.dp(48)
-    setPadding(context.dp(12), 0, context.dp(12), 0)
-    background = panel(context, stroke = R.color.line2).apply { cornerRadius = context.dp(8).toFloat() }
+    background = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_focused), panel(context, stroke = R.color.gold).apply { cornerRadius = context.dp(8).toFloat() })
+        addState(intArrayOf(), panel(context).apply { cornerRadius = context.dp(8).toFloat() })
+    }
+    setPadding(context.dp(16), context.dp(12), context.dp(16), context.dp(12))
     val fieldId = id
     text(context, 14f, R.color.ink2).apply {
         setText(title)
@@ -165,7 +190,7 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
 
     init {
         setPadding(0, context.dp(16), 0, context.dp(13))
-        body.maxLines = 2
+        body.maxLines = rowTextLines(context)
         body.ellipsize = TextUtils.TruncateAt.END
         meta.setPadding(0, context.dp(8), 0, 0)
         addView(column(context).apply {
@@ -203,40 +228,43 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
         this.item = item
         val time = timeFormat.format(Date(item.createdAt))
         val state = itemState(item, context.app.dictation.willRetry(item, System.currentTimeMillis()))
-        val failed = state == DictationState.FAILED || state == DictationState.WILL_RETRY
-        val stateText = context.getString(when (state) {
-            DictationState.INSERTED -> R.string.state_inserted
-            DictationState.COPIED -> R.string.state_copied
-            DictationState.SENDING -> R.string.state_sending
-            DictationState.WILL_RETRY -> R.string.state_will_retry
-            DictationState.FAILED -> R.string.state_failed
-            DictationState.RECORDING -> R.string.state_recording
-        }, item.autoRetries)
-        val markedState = context.getString(when (state) {
-            DictationState.FAILED -> R.string.state_failure_symbol
-            DictationState.SENDING, DictationState.WILL_RETRY, DictationState.RECORDING -> R.string.state_progress_symbol
-            else -> R.string.state_done_symbol
-        }, stateText)
+        val willRetry = state == DictationState.WILL_RETRY
+        val failed = state == DictationState.FAILED || willRetry
+        val stateText = when (state) {
+            DictationState.INSERTED -> context.getString(R.string.state_inserted)
+            DictationState.COPIED -> context.getString(R.string.state_copied)
+            DictationState.DONE -> null
+            DictationState.SENDING -> context.getString(R.string.state_sending)
+            DictationState.WILL_RETRY -> context.getString(R.string.state_will_retry, item.autoRetries + 1)
+            DictationState.FAILED -> context.getString(R.string.state_failed)
+            DictationState.RECORDING -> context.getString(R.string.state_recording)
+        }
+        val markedState = stateText?.let {
+            context.getString(when (state) {
+                DictationState.FAILED -> R.string.state_failure_symbol
+                DictationState.SENDING, DictationState.WILL_RETRY, DictationState.RECORDING -> R.string.state_progress_symbol
+                else -> R.string.state_done_symbol
+            }, it)
+        }
         val failedWithoutText = failed && item.text.isEmpty()
         body.text = if (failedWithoutText) {
             val (sentence, code) = failureSentence(item.error, item.networkFailure)
             context.getString(sentence, code)
         } else item.text
         body.visibility = if (body.text.isEmpty()) GONE else VISIBLE
-        body.setCompoundDrawablesRelativeWithIntrinsicBounds(
-            if (state == DictationState.FAILED && item.text.isEmpty()) R.drawable.ic_warning else 0, 0, 0, 0)
-        meta.text = SpannableString(context.getString(R.string.row_meta, time, item.durationMs / 1000.0, markedState)).apply {
+        val timing = context.getString(R.string.row_timing, time, item.durationMs / 1000.0)
+        meta.text = if (markedState == null) timing else SpannableString(context.getString(R.string.row_detail, timing, markedState)).apply {
             val color = when (state) {
                 DictationState.FAILED -> R.color.red
-                DictationState.INSERTED, DictationState.COPIED -> R.color.muted
-                else -> R.color.gold
+                DictationState.SENDING, DictationState.WILL_RETRY, DictationState.RECORDING -> R.color.gold
+                else -> R.color.muted
             }
             setSpan(ForegroundColorSpan(context.getColor(color)), length - markedState.length, length, 0)
         }
-        note.maxLines = if (failedWithoutText) 2 else Int.MAX_VALUE
+        note.maxLines = if (failedWithoutText) body.maxLines else Int.MAX_VALUE
         note.ellipsize = if (failedWithoutText) TextUtils.TruncateAt.END else null
         note.text = buildList {
-            if (item.error.isNotEmpty()) add(item.error)
+            if (willRetry) add(context.getString(R.string.will_retry_note)) else if (item.error.isNotEmpty()) add(item.error)
             if (item.note.lineSequence().any { it.startsWith("cleanup failed:") || it.startsWith("error de limpieza:") }) {
                 add(context.getString(R.string.cleanup_failed_note))
             }
@@ -246,6 +274,8 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             if (item.status == Status.DONE && item.text.isEmpty()) add(context.getString(R.string.empty_transcript))
         }.joinToString("\n")
         note.visibility = if (note.text.isEmpty()) GONE else VISIBLE
+        // The gap only matters when Copy sits above Retry; a changed margin always comes with a visibility change.
+        (retry.layoutParams as LayoutParams).topMargin = if (item.text.isEmpty()) 0 else context.dp(8)
         copy.visibility = if (item.text.isEmpty()) GONE else VISIBLE
         copy.contentDescription = context.getString(R.string.copy_dictation, time)
         retry.visibility = if (failed) VISIBLE else GONE

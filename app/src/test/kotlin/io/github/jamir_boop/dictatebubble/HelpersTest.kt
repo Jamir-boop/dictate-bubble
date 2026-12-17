@@ -1,8 +1,10 @@
 package io.github.jamir_boop.dictatebubble
 
+import java.io.File
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,12 +33,63 @@ class HelpersTest {
         assertEquals(DictationState.WILL_RETRY, itemState(item.copy(status = Status.FAILED, networkFailure = true, autoRetries = 1)))
         assertEquals(DictationState.FAILED, itemState(item.copy(status = Status.FAILED, networkFailure = true, autoRetries = 3)))
         val recovered = item.copy(note = "via server\nrecuperado automáticamente, copiado al portapapeles a las 8:49")
-        assertTrue(needsAttention(recovered))
+        assertFalse(needsAttention(recovered))
         assertEquals("8:49", recovered.recoveryTime())
         assertEquals(DictationState.COPIED, itemState(recovered))
         assertEquals("", item.copy(note = "recovered automatically, copied to clipboard").recoveryTime())
         assertFalse(needsAttention(item.copy(note = "copiado al portapapeles")))
         assertEquals(DictationState.SENDING, itemState(item.copy(status = Status.TRANSCRIBING)))
+        assertEquals(DictationState.INSERTED, itemState(item.copy(note = "via server\ninsertado con ACTION_SET_TEXT")))
+        assertEquals(DictationState.DONE, itemState(item.copy(note = "IllegalStateException: no window")))
+        assertEquals(DictationState.DONE, itemState(item.copy(text = "", note = "empty transcript")))
+    }
+
+    @Test fun pendingNetworkFailureWillRetryUntilNoAutomaticRetryIsLeft() {
+        val now = 100_000_000L
+        val failed = Item("a", now, "a.ogg", 500, Status.FAILED, networkFailure = true, autoRetries = 2)
+        assertEquals(DictationState.WILL_RETRY, itemState(failed, willRetry = true))
+        assertEquals(DictationState.FAILED, itemState(failed, willRetry = false))
+        assertEquals(DictationState.FAILED, itemState(failed.copy(autoRetries = 3), willRetry = failed.copy(autoRetries = 3).pendingRetry(now)))
+        assertEquals(DictationState.FAILED, itemState(failed.copy(networkFailure = false), willRetry = failed.copy(networkFailure = false).pendingRetry(now)))
+    }
+
+    @Test fun needsAttentionKeepsOnlyFailedAndWillRetryItems() {
+        val item = Item("a", 1, "a.ogg", 500)
+        val shown = listOf(item.copy(status = Status.FAILED), item.copy(status = Status.FAILED, networkFailure = true))
+        val hidden = listOf(item.copy(status = Status.DONE, note = "recovered automatically, copied to clipboard at 8:49"),
+            item.copy(status = Status.DONE), item.copy(status = Status.TRANSCRIBING), item.copy(status = Status.RECORDING))
+        assertEquals(shown, (shown + hidden).filter(::needsAttention))
+    }
+
+    @Test fun noteLiteralsMatchTheStringResources() {
+        val resources = listOf("values", "values-es").joinToString { File("src/main/res/$it/strings.xml").readText() }
+        for (note in insertedNotes + copiedNotes) assertTrue(note, resources.contains(">$note<"))
+        assertTrue(resources.contains(">recovered automatically, copied to clipboard at %1\$s<"))
+        assertTrue(resources.contains(">recuperado automáticamente, copiado al portapapeles a las %1\$s<"))
+    }
+
+    @Test fun logEntryHeadingComesFromTheLeadingIsoTime() {
+        assertEquals(Instant.parse("2026-12-16T18:53:02.123Z") to "Bubble service connected",
+            logEntry("2026-12-16T18:53:02.123Z Bubble service connected"))
+        assertEquals(Instant.parse("2026-12-16T18:53:02Z") to "Stop recorder\njava.io.IOException: x",
+            logEntry("2026-12-16T18:53:02Z Stop recorder\njava.io.IOException: x"))
+        assertEquals(null to "no time here", logEntry("no time here"))
+        assertEquals(null to "", logEntry(""))
+    }
+
+    @Test fun unfinishedItemsBecomeRetryableFailuresAfterRestart() {
+        val item = Item("a", 1, "a.ogg", 500)
+        for (status in listOf(Status.RECORDING, Status.RECORDED)) {
+            assertEquals(item.copy(status = Status.FAILED, error = "cut"),
+                recoveredItem(item.copy(status = status), { true }, "cut", "stopped"))
+            assertEquals(null, recoveredItem(item.copy(status = status), { false }, "cut", "stopped"))
+        }
+        assertEquals(item.copy(status = Status.FAILED, error = "stopped"),
+            recoveredItem(item.copy(status = Status.TRANSCRIBING), { error("no file check") }, "cut", "stopped"))
+        for (status in listOf(Status.DONE, Status.FAILED)) {
+            val kept = item.copy(status = status)
+            assertEquals(kept, recoveredItem(kept, { error("no file check") }, "cut", "stopped"))
+        }
     }
 
     @Test fun positionFitsEvenIfScreenIsTooSmall() {

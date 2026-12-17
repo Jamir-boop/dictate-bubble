@@ -49,7 +49,8 @@
     <string name="status_ready">Listo</string>
     <string name="status_ready_detail">La burbuja aparece cuando se abre el teclado.</string>
     <string name="service_off_title">La burbuja está desactivada.</string>
-    <string name="service_off_detail">Actívala en los ajustes de Accesibilidad para dictar.</string>
+    <string name="service_off_detail">Elige Dictate Bubble allí y actívalo.</string>
+    <string name="open_accessibility_settings">Abrir ajustes de accesibilidad</string>
     <string name="turn_on">Activar</string>
     <string name="service_stopped_title">La burbuja se detuvo.</string>
     <string name="service_stopped_detail">Android la detuvo. Permite el inicio automático para que vuelva a funcionar.</string>
@@ -65,11 +66,12 @@
     <string name="battery_limited_detail">Quítalos para que Android no detenga la burbuja.</string>
     <string name="remove_limits">Quitar límites</string>
     <plurals name="pending_retries">
-        <item quantity="one">%1$d dictado se reintentará automáticamente cuando haya conexión</item>
-        <item quantity="other">%1$d dictados se reintentarán automáticamente cuando haya conexión</item>
+        <item quantity="one">%1$d dictado se enviará de nuevo cuando cambie la red</item>
+        <item quantity="other">%1$d dictados se enviarán de nuevo cuando cambie la red</item>
     </plurals>
     <string name="copy_dictation">Copiar dictado de las %1$s</string>
     <string name="retry_dictation">Reintentar dictado de las %1$s</string>
+    <string name="will_retry_note">Tu grabación está guardada. Se enviará de nuevo cuando cambie la red.</string>
     <string name="cleanup_failed_note">Error de limpieza, se conservó el texto original</string>
     <string name="recovered_note_at">Recuperado en el portapapeles a las %1$s</string>
 
@@ -97,13 +99,14 @@
     <string name="notifications">Notificaciones</string>
     <string name="battery">Batería</string>
     <string name="autostart">Inicio automático</string>
-    <string name="self_heal">Reparación automática</string>
-    <string name="granted">Concedido</string>
+    <string name="self_heal_optional">Reiniciar tras un fallo (opcional)</string>
+    <string name="self_heal_how">Ejecuta esto una vez desde un ordenador:</string>
+    <string name="copy_command">Copiar comando</string>
+    <string name="collapsed">Contraído</string>
+    <string name="expanded">Expandido</string>
     <string name="not_granted">No concedido</string>
-    <string name="running">En funcionamiento</string>
     <string name="off">Desactivado</string>
     <string name="stopped">Detenido</string>
-    <string name="no_restrictions">Sin restricciones</string>
     <string name="restricted">Restringida</string>
     <string name="opened">Abierto</string>
     <string name="open_settings">Abrir ajustes</string>
@@ -115,6 +118,8 @@
     <string name="no_errors">No hay errores.</string>
     <string name="copy_log">Copiar registro</string>
     <string name="clear">Borrar</string>
+    <string name="clear_log_title">¿Borrar el registro de errores?</string>
+    <string name="clear_log_detail">No se puede deshacer.</string>
     <string name="autostart_required">En HyperOS, activa el inicio automático para que la burbuja vuelva a funcionar si el sistema detiene la aplicación.</string>
     <string name="not_opened">Sin abrir</string>
     <string name="recovered_legacy">Recuperado en el portapapeles</string>
