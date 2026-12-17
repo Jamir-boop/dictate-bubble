@@ -11,6 +11,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HelpersTest {
+    @Test fun amplitudeLevelMapsMinusFiftyToZeroDecibelsOntoZeroToOne() {
+        assertEquals(0f, amplitudeLevel(0), 0f)
+        assertEquals(0f, amplitudeLevel(-5), 0f)
+        assertEquals(1f, amplitudeLevel(32767), 0.0001f)
+        assertEquals(0.5f, amplitudeLevel(1842), 0.01f) // about -25 dB
+        assertEquals(0f, amplitudeLevel(50), 0f) // below -50 dB
+    }
+
     @Test fun failureSentencePrioritizesNetworkThenHttpStatus() {
         assertEquals(R.string.server_unreachable to null, failureSentence("router: HTTP 503", true))
         assertEquals(R.string.server_refused_key to "401", failureSentence("HTTP 401: unauthorized", false))
