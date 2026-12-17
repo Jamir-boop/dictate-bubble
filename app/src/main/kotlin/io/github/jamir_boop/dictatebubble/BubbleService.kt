@@ -65,6 +65,7 @@ class BubbleService : AccessibilityService() {
     }
 
     override fun onServiceConnected() = app.safe("Connect accessibility service") {
+        app.diagnostics.execute { app.log("Bubble service connected") }
         connected = true
         screenOn = getSystemService(PowerManager::class.java).isInteractive
         app.bubble = this
