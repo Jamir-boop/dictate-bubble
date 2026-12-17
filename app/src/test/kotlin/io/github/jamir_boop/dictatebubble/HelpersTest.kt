@@ -18,6 +18,15 @@ class HelpersTest {
         assertEquals(R.string.transcription_failed to null, failureSentence("HTTP 1234", false))
     }
 
+    @Test fun committedTextArrivesOnlyWhenTheTextBeforeTheCursorEndsWithIt() {
+        assertTrue(committedTextArrived("Hello world", " world"))
+        assertFalse(committedTextArrived("Hello", " world"))
+        assertFalse(committedTextArrived(null, " world"))
+        // Cursor in the middle of existing text: only the part before the cursor counts.
+        assertTrue(committedTextArrived("start dictated", " dictated"))
+        assertFalse(committedTextArrived("start dictated rest", " dictated"))
+    }
+
     @Test fun unchangedSettingsKeepStoredKeysAndHiddenCleanupValues() {
         val stored = Config(Provider("https://one\nhttps://two", "whisper", "real-secret"), "en",
             false, Provider("https://cleanup", "model", "cleanup-secret"), "prompt")

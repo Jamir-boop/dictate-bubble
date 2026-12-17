@@ -2,6 +2,7 @@ package io.github.jamir_boop.dictatebubble
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.InputMethod
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -292,31 +293,38 @@ class BubbleService : AccessibilityService() {
             val targetPackage = focus?.packageName?.toString() ?: editor?.currentInputEditorInfo?.packageName
             if (!retry || (screenInteractive() && keyboardShown() && targetPackage != null && targetPackage != packageName)) {
                 val connection = editor?.currentInputConnection
+                var committed = false
                 if (connection != null) {
                     try {
-                        // The accessibility connection exposes surrounding text, not getTextBeforeCursor.
-                        val surrounding = try {
-                            connection.getSurroundingText(1, 0, 0)
-                        } catch (e: Exception) {
-                            app.log("Read before cursor", e)
-                            null
+                        val inserted = withLeadingSpace(text, textBeforeCursor(connection, 1)?.lastOrNull()?.toString())
+                        connection.commitText(inserted, 1, null)
+                        committed = true
+                        if (committedTextArrived(textBeforeCursor(connection, inserted.length + 1), inserted)) {
+                            return getString(R.string.inserted_connection)
                         }
-                        val before = surrounding?.let {
-                            it.text.getOrNull(minOf(it.selectionStart, it.selectionEnd) - 1)?.toString()
-                        }
-                        connection.commitText(withLeadingSpace(text, before), 1, null)
-                        return getString(R.string.inserted_connection)
+                        app.log("Insert not confirmed")
                     } catch (e: Exception) {
                         app.log("Insert with input connection", e)
                     }
                 }
-                if (focus?.isEditable == true && setNodeText(focus, text)) return getString(R.string.inserted_node)
+                // After a commit, setting the node text could double the text if the commit arrives late.
+                if (!committed && focus?.isEditable == true && setNodeText(focus, text)) return getString(R.string.inserted_node)
             }
         } catch (e: Exception) {
             app.log("Insert with accessibility", e)
         }
         app.copy(text)
         return getString(R.string.copied_note)
+    }
+
+    // The accessibility connection exposes surrounding text, not getTextBeforeCursor.
+    private fun textBeforeCursor(connection: InputMethod.AccessibilityInputConnection, length: Int): CharSequence? = try {
+        connection.getSurroundingText(length, 0, 0)?.let {
+            it.text.subSequence(0, minOf(it.selectionStart, it.selectionEnd).coerceIn(0, it.text.length))
+        }
+    } catch (e: Exception) {
+        app.log("Read before cursor", e)
+        null
     }
 
     private fun setNodeText(node: AccessibilityNodeInfo, text: String): Boolean {

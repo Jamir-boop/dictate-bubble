@@ -48,3 +48,7 @@ internal fun Item.pendingRetry(now: Long) = status == Status.FAILED && networkFa
     now - createdAt in 0..86_400_000L
 
 internal fun nextAutoRetry(items: List<Item>, now: Long): Item? = items.filter { it.pendingRetry(now) }.maxByOrNull { it.createdAt }
+
+// A field that hides or reformats its text reads as not arrived; that false "Copied" is accepted.
+internal fun committedTextArrived(beforeCursor: CharSequence?, committed: String): Boolean =
+    beforeCursor?.endsWith(committed) == true
