@@ -55,7 +55,6 @@ internal class BubbleView(
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.gold) }
     private val levels = FloatArray(5)
     private var oldest = 0
-    private var shownSeconds = -1L
     private var state: BubbleState? = null
     private var startX = 0f
     private var startY = 0f
@@ -130,25 +129,19 @@ internal class BubbleView(
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
         if (state != BubbleState.RECORDING) return
-        val radius = 1.5f * density
-        val y = height / 2f + 9 * density
+        val radius = 1.75f * density
+        val y = height / 2f
         for (i in levels.indices) {
-            val x = width / 2f + (i - 2) * 5.5f * density
-            val halfHeight = radius + levels[(oldest + i) % levels.size] * 4.5f * density
+            val x = width / 2f + (i - 2) * 6.5f * density
+            val halfHeight = radius + levels[(oldest + i) % levels.size] * 9.25f * density
             canvas.drawRoundRect(x - radius, y - halfHeight, x + radius, y + halfHeight, radius, radius, barPaint)
         }
     }
 
-    fun render(state: BubbleState, seconds: Long = 0, level: Float = -1f) {
+    fun render(state: BubbleState, level: Float = -1f) {
         if (state != this.state) {
             this.state = state
-            shownSeconds = -1L
-            if (state == BubbleState.RECORDING) {
-                levels.fill(0f)
-                label.setPadding(context.dp(8), context.dp(10), context.dp(8), context.dp(26))
-            } else {
-                label.setPadding(0, 0, 0, 0)
-            }
+            if (state == BubbleState.RECORDING) levels.fill(0f)
             disc.setColor(context.getColor(when (state) {
                 BubbleState.IDLE, BubbleState.DONE -> R.color.line2
                 BubbleState.RECORDING, BubbleState.BUSY -> R.color.raise
@@ -161,18 +154,12 @@ internal class BubbleView(
             isClickable = state == BubbleState.IDLE || state == BubbleState.RECORDING || state == BubbleState.ERROR
             isLongClickable = state == BubbleState.RECORDING
             label.setTextColor(context.getColor(if (state == BubbleState.ERROR) R.color.bg else R.color.text))
+            label.text = if (state.mark == 0) null else context.getString(state.mark)
         }
         if (level >= 0f) {
             levels[oldest] = level
             oldest = (oldest + 1) % levels.size
             invalidate()
-        }
-        if (seconds == shownSeconds) return
-        shownSeconds = seconds
-        label.text = when (state) {
-            BubbleState.RECORDING -> context.getString(R.string.elapsed, seconds / 60, seconds % 60)
-            BubbleState.IDLE -> null
-            else -> context.getString(state.mark)
         }
     }
 }

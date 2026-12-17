@@ -44,9 +44,9 @@ class BubbleService : AccessibilityService() {
     private val refresh = Runnable { app.safe("Refresh bubble") { updateVisibility() } }
     private val clearFlash = Runnable { app.safe("Clear bubble state") { flash = null; updateVisibility() } }
     private val tick = object : Runnable {
-        override fun run() = app.safe("Recording timer") {
+        override fun run() = app.safe("Recording waveform") {
             val active = recorder ?: return@safe
-            view?.render(BubbleState.RECORDING, active.elapsedMs() / 1_000, active.level())
+            view?.render(BubbleState.RECORDING, active.level())
             app.main.postDelayed(this, if (ValueAnimator.areAnimatorsEnabled()) 100 else 1_000)
         }
     }
@@ -145,7 +145,7 @@ class BubbleService : AccessibilityService() {
             app.dictation.busy -> BubbleState.BUSY
             else -> flash ?: BubbleState.IDLE
         }
-        view?.render(state, (recorder?.elapsedMs() ?: 0) / 1_000)
+        view?.render(state)
     }
 
     @SuppressLint("RtlHardcoded")

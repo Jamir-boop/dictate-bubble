@@ -43,7 +43,7 @@ internal class Recorder(
 
     fun elapsedMs() = SystemClock.elapsedRealtime() - startedAt
 
-    // A recorder in a bad state must not stop the bubble timer; show silence instead.
+    // A recorder in a bad state must not stop the bubble waveform; show silence instead.
     fun level() = amplitudeLevel(try { recorder.maxAmplitude } catch (_: IllegalStateException) { 0 })
 
     fun stop() {
