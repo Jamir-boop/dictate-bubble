@@ -26,7 +26,7 @@ Enter an OpenAI-compatible base URL, model and API key, then save. The default t
 In **Base URLs (tried in order)**, separate addresses with spaces, commas, or new lines. For example, to try home Wi-Fi before ZeroTier, enter:
 
 ```text
-http://192.168.18.4:8330/v1 http://192.168.196.148:8330/v1
+http://192.0.2.10:8330/v1 http://198.51.100.10:8330/v1
 ```
 
 All addresses use the same model and key. The app tries the next address only after a network failure. An HTTP error stops the search.
