@@ -27,6 +27,11 @@ android {
         }
     } else null
 
+    packaging {
+        // No Kotlin reflection is used, so its metadata files are dead weight.
+        resources { excludes += "kotlin/**.kotlin_builtins" }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
