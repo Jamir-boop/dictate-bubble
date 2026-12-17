@@ -14,21 +14,19 @@ internal class Dictation(private val app: App) {
         private set
     var lastResult: Status? = null
         private set
+    // False until the history file has been read once, so Home does not flash its empty text.
+    var loaded = false
+        private set
 
     fun audio(item: Item): File = history.audio(item)
 
     fun recover() = work("Recover history") {
         val rows = history.read()
         val repaired = rows.mapNotNull { item ->
-            when (item.status) {
-                Status.RECORDING -> if (audio(item).length() > 0) {
-                    item.copy(status = Status.FAILED, error = app.getString(R.string.recording_interrupted))
-                } else {
-                    audio(item).delete()
-                    null
-                }
-                Status.TRANSCRIBING -> item.copy(status = Status.FAILED, error = app.getString(R.string.interrupted))
-                else -> item
+            recoveredItem(item, { audio(item).length() > 0 }, app.getString(R.string.recording_interrupted),
+                app.getString(R.string.interrupted)) ?: run {
+                audio(item).delete()
+                null
             }
         }
         publish(if (rows == repaired) rows else history.save(repaired))
@@ -192,6 +190,7 @@ internal class Dictation(private val app: App) {
         onMain("Publish history") {
             items = rows
             retryableIds = retryable
+            loaded = true
             app.changed()
         }
     }

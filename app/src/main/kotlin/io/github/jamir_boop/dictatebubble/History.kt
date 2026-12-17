@@ -31,6 +31,15 @@ internal fun itemFromJson(field: (String) -> Any?) = Item(
     field("networkFailure") == true, (field("autoRetries") as? Number)?.toInt() ?: 0,
 )
 
+// After a restart nothing is recording or sending, so unfinished items become failures that Retry can send.
+internal fun recoveredItem(item: Item, hasAudio: () -> Boolean, recordingInterrupted: String, interrupted: String): Item? =
+    when (item.status) {
+        Status.RECORDING, Status.RECORDED ->
+            if (hasAudio()) item.copy(status = Status.FAILED, error = recordingInterrupted) else null
+        Status.TRANSCRIBING -> item.copy(status = Status.FAILED, error = interrupted)
+        else -> item
+    }
+
 internal class History(private val root: File, private val onDamaged: (Exception) -> Unit) {
     private val file = File(root, "history.json")
 

@@ -264,7 +264,7 @@ class BubbleService : AccessibilityService() {
             cancel || duration < 500 -> app.dictation.discard(item)
             failure != null -> app.dictation.preserve(saved.copy(status = Status.FAILED, error = failure))
             upload -> app.dictation.transcribe(saved)
-            else -> app.dictation.preserve(saved)
+            else -> app.dictation.preserve(saved.copy(status = Status.FAILED, error = getString(R.string.recording_interrupted)))
         }
         if (failure != null) recordingFailed(failure)
         app.changed()
