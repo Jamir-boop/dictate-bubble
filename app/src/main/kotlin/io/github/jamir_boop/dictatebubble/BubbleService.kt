@@ -3,6 +3,7 @@ package io.github.jamir_boop.dictatebubble
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -45,8 +46,8 @@ class BubbleService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() = app.safe("Recording timer") {
             val active = recorder ?: return@safe
-            view?.render(BubbleState.RECORDING, active.elapsedMs() / 1_000)
-            app.main.postDelayed(this, 1_000)
+            view?.render(BubbleState.RECORDING, active.elapsedMs() / 1_000, active.level())
+            app.main.postDelayed(this, if (ValueAnimator.areAnimatorsEnabled()) 100 else 1_000)
         }
     }
     private val stateChanged: () -> Unit = {

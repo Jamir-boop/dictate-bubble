@@ -3,6 +3,7 @@ package io.github.jamir_boop.dictatebubble
 import android.media.MediaRecorder
 import android.os.SystemClock
 import java.io.File
+import kotlin.math.log10
 
 internal class Recorder(
     private val app: App,
@@ -42,6 +43,13 @@ internal class Recorder(
     }
 
     fun elapsedMs() = SystemClock.elapsedRealtime() - startedAt
+
+    fun level(): Float {
+        val amplitude = recorder.maxAmplitude
+        if (amplitude <= 0) return 0f
+        val decibels = 20 * log10(amplitude / 32767f)
+        return (1 + decibels / 50).coerceIn(0f, 1f)
+    }
 
     fun stop() {
         try {
