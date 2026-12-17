@@ -11,12 +11,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HelpersTest {
-    @Test fun amplitudeLevelMapsMinusFiftyToZeroDecibelsOntoZeroToOne() {
+    @Test fun amplitudeLevelIsLinearFromZeroToFullScale() {
         assertEquals(0f, amplitudeLevel(0), 0f)
         assertEquals(0f, amplitudeLevel(-5), 0f)
-        assertEquals(1f, amplitudeLevel(32767), 0.0001f)
-        assertEquals(0.5f, amplitudeLevel(1842), 0.01f) // about -25 dB
-        assertEquals(0f, amplitudeLevel(50), 0f) // below -50 dB
+        assertEquals(0.5f, amplitudeLevel(16384), 0.001f)
+        assertEquals(1f, amplitudeLevel(32767), 0f)
+        assertEquals(1f, amplitudeLevel(40000), 0f)
     }
 
     @Test fun failureSentencePrioritizesNetworkThenHttpStatus() {

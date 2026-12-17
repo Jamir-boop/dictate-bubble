@@ -2,14 +2,12 @@ package io.github.jamir_boop.dictatebubble
 
 import java.io.IOException
 import java.net.SocketTimeoutException
-import kotlin.math.log10
 
 internal fun clampPosition(value: Int, screen: Int, bubble: Int): Int =
     value.coerceAtLeast(0).coerceAtMost((screen - bubble).coerceAtLeast(0))
 
-/** MediaRecorder peak amplitude (0..32767) to a bar level: -50..0 dB maps to 0..1. */
-internal fun amplitudeLevel(amplitude: Int): Float =
-    if (amplitude <= 0) 0f else (1 + 20 * log10(amplitude / 32767f) / 50).coerceIn(0f, 1f)
+/** MediaRecorder peak amplitude (0..32767) to a bar level 0..1. Linear, because the mic gain control keeps speech and room sound near full scale. */
+internal fun amplitudeLevel(amplitude: Int): Float = (amplitude / 32767f).coerceIn(0f, 1f)
 
 internal fun withLeadingSpace(text: String, before: CharSequence?): String =
     if (before?.lastOrNull()?.isWhitespace() == false) " $text" else text
