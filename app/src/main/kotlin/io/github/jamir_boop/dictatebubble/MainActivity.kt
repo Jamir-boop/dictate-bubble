@@ -393,8 +393,13 @@ class MainActivity : Activity() {
         val log = column(this).apply {
             dividerDrawable = getDrawable(R.drawable.row_divider)
             showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+            // Room under the last entry so it can scroll fully clear of the button bar.
+            setPadding(0, 0, 0, dp(16))
         }
         root.addView(ScrollView(this).apply { addView(log); keylineScroller(this, bar) }, matchWidth(1f))
+        // A visible edge between the scrolling log and the buttons, like the line under the top bar.
+        root.addView(View(this).apply { setBackgroundColor(getColor(R.color.border)) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
         var raw = ""
         val copy = actionButton(this, R.string.copy_log, primary = true) { app.copy(raw, showToast = false) }
         copy.isEnabled = false
