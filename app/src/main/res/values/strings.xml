@@ -5,6 +5,8 @@
     <string name="status_channel">Status</string>
     <string name="recording">Recording</string>
     <string name="recording_failed">Recording failed</string>
+    <string name="server_unreachable">Could not reach the server</string>
+    <string name="server_error">The server returned an error (HTTP %1$s)</string>
     <string name="transcription_failed">Transcription failed</string>
     <string name="start_recording">Start recording</string>
     <string name="stop_recording">Stop recording</string>
@@ -125,5 +127,5 @@
     <string name="autostart_required">On HyperOS, allow Autostart so the bubble can restart if Android stops the app.</string>
     <string name="not_opened">Not opened</string>
     <string name="recovered_legacy">Recovered to clipboard</string>
-    <string name="row_detail" translatable="false">%1$s\u2002%2$s</string>
+    <string name="row_detail" translatable="false">%1$s · %2$s</string>
 </resources>

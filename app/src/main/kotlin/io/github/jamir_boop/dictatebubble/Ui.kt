@@ -145,6 +145,14 @@ internal fun rowButton(context: Context, label: String, chevron: Boolean = false
         setOnClickListener { context.app.safe(label, action) }
     }
 
+private val httpStatus = Regex("""HTTP (\d{3})\b""")
+
+internal fun failureSentence(error: String, networkFailure: Boolean): Pair<Int, String?> {
+    if (networkFailure) return R.string.server_unreachable to null
+    val code = httpStatus.find(error)?.groupValues?.get(1)
+    return if (code != null) R.string.server_error to code else R.string.transcription_failed to null
+}
+
 internal class DictationRow(context: Context) : LinearLayout(context) {
     private val body = text(context)
     private val meta = text(context, 14f, R.color.muted)
@@ -209,7 +217,11 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             DictationState.SENDING, DictationState.WILL_RETRY, DictationState.RECORDING -> R.string.state_progress_symbol
             else -> R.string.state_done_symbol
         }, stateText)
-        body.text = item.text.ifEmpty { item.error }
+        val failedWithoutText = failed && item.text.isEmpty()
+        body.text = if (failedWithoutText) {
+            val (sentence, code) = failureSentence(item.error, item.networkFailure)
+            context.getString(sentence, code)
+        } else item.text
         body.visibility = if (body.text.isEmpty()) GONE else VISIBLE
         body.setCompoundDrawablesRelativeWithIntrinsicBounds(
             if (state == DictationState.FAILED && item.text.isEmpty()) R.drawable.ic_warning else 0, 0, 0, 0)
@@ -221,8 +233,10 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             }
             setSpan(ForegroundColorSpan(context.getColor(color)), length - markedState.length, length, 0)
         }
+        note.maxLines = if (failedWithoutText) 2 else Int.MAX_VALUE
+        note.ellipsize = if (failedWithoutText) TextUtils.TruncateAt.END else null
         note.text = buildList {
-            if (item.text.isNotEmpty() && item.error.isNotEmpty()) add(item.error)
+            if (item.error.isNotEmpty()) add(item.error)
             if (item.note.lineSequence().any { it.startsWith("cleanup failed:") || it.startsWith("error de limpieza:") }) {
                 add(context.getString(R.string.cleanup_failed_note))
             }

@@ -4,6 +4,8 @@
     <string name="status_channel">Estado</string>
     <string name="recording">Grabando</string>
     <string name="recording_failed">Error de grabación</string>
+    <string name="server_unreachable">No se pudo conectar con el servidor</string>
+    <string name="server_error">El servidor devolvió un error (HTTP %1$s)</string>
     <string name="transcription_failed">Error de transcripción</string>
     <string name="start_recording">Iniciar grabación</string>
     <string name="stop_recording">Detener grabación</string>

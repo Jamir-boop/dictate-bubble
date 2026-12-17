@@ -174,10 +174,10 @@ class MainActivity : Activity() {
     }
 
     private fun readyStatus(parent: LinearLayout) {
-        parent.addView(text(this, 14f, R.color.ink2).apply {
-            text = getString(R.string.row_detail, getString(R.string.state_done_symbol, getString(R.string.status_ready)),
-                getString(R.string.status_ready_detail))
+        parent.addView(text(this).apply {
+            text = getString(R.string.state_done_symbol, getString(R.string.status_ready))
         })
+        parent.addView(text(this, 14f, R.color.ink2).apply { setText(R.string.status_ready_detail) })
     }
 
     private fun showHistory() {

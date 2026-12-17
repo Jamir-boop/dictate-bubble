@@ -9,6 +9,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HelpersTest {
+    @Test fun failureSentencePrioritizesNetworkThenHttpStatus() {
+        assertEquals(R.string.server_unreachable to null, failureSentence("router: HTTP 503", true))
+        assertEquals(R.string.server_error to "401", failureSentence("HTTP 401: unauthorized", false))
+        assertEquals(R.string.server_error to "503", failureSentence("router: HTTP 503", false))
+        assertEquals(R.string.transcription_failed to null, failureSentence("HTTP 1234", false))
+    }
+
     @Test fun unchangedSettingsKeepStoredKeysAndHiddenCleanupValues() {
         val stored = Config(Provider("https://one\nhttps://two", "whisper", "real-secret"), "en",
             false, Provider("https://cleanup", "model", "cleanup-secret"), "prompt")
