@@ -324,7 +324,8 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             }, it)
         }
         val failedWithoutText = failed && item.text.isEmpty()
-        val failure = if (failed) failureSentence(item.error, item.networkFailure).let { (sentence, code) -> context.getString(sentence, code) } else ""
+        val (sentence, code) = failureSentence(item.error, item.networkFailure)
+        val failure = if (failed) context.getString(sentence, code) else ""
         body.text = if (failedWithoutText) failure else item.text
         // The failure sentence is not dictated text, so it does not use the text colour.
         body.setTextColor(context.getColor(if (failedWithoutText) R.color.ink2 else R.color.text))
@@ -342,6 +343,8 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
         note.ellipsize = if (failedWithoutText) TextUtils.TruncateAt.END else null
         note.text = buildList {
             if (failed && !failedWithoutText) add(failure)
+            // The generic sentence says nothing about the cause, so the raw error stays for it.
+            if (failedWithoutText && sentence == R.string.transcription_failed && item.error.isNotEmpty()) add(item.error)
             if (willRetry) add(context.getString(R.string.will_retry_note))
             if (item.note.lineSequence().any { it.startsWith("cleanup failed:") || it.startsWith("error de limpieza:") }) {
                 add(context.getString(R.string.cleanup_failed_note))
