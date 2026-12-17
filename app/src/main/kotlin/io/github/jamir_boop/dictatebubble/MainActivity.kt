@@ -340,14 +340,15 @@ class MainActivity : Activity() {
         }
         container.addView(rows)
         if (!serviceOn) rows.addView(checkRow(R.string.accessibility, if (health.enabled) R.string.stopped else R.string.off,
-            R.string.open_accessibility_settings) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+            // Stacked: the long button would squeeze the words into broken lines.
+            R.string.open_accessibility_settings, stack = true) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
         if (!health.microphone) rows.addView(checkRow(R.string.microphone, R.string.not_granted,
             R.string.allow_microphone) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })
         if (!health.notifications) rows.addView(checkRow(R.string.notifications, R.string.not_granted,
             R.string.allow_notifications) { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) })
         if (!health.battery) rows.addView(checkRow(R.string.battery, R.string.restricted, R.string.remove_limits) { requestBatteryExemption() })
         rows.addView(checkRow(R.string.autostart, if (health.autostart) R.string.opened else R.string.not_confirmed, R.string.open_settings,
-            listOf(text(this, 14f, R.color.muted).apply { setText(R.string.autostart_required); setPadding(0, dp(4), 0, 0) }), ::openAutostart))
+            listOf(text(this, 14f, R.color.muted).apply { setText(R.string.autostart_required); setPadding(0, dp(4), 0, 0) }), onAction = ::openAutostart))
         if (!health.selfHeal) {
             val command = text(this, 13f, R.color.ink2).apply {
                 setText(R.string.grant_command)
@@ -486,8 +487,9 @@ class MainActivity : Activity() {
         if (button != null) addView(actionButton(this@MainActivity, button, true, onAction), matchWidth())
     }
 
-    private fun checkRow(label: Int, state: Int, action: Int, details: List<View> = emptyList(), onAction: () -> Unit) =
-        checkRow(getString(R.string.row_detail, getString(label), getString(state)), actionButton(this, action, false, onAction), details)
+    private fun checkRow(label: Int, state: Int, action: Int, details: List<View> = emptyList(),
+        stack: Boolean = resources.configuration.fontScale >= 1.5f, onAction: () -> Unit) =
+        checkRow(getString(R.string.row_detail, getString(label), getString(state)), actionButton(this, action, false, onAction), details, stack)
 
     // One check: words on the left, its button on the right (below them at large font).
     private fun checkRow(title: String, button: View, details: List<View>,
