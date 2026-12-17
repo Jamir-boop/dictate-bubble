@@ -2,24 +2,26 @@ package io.github.jamir_boop.dictatebubble
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.TextView
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 internal fun Context.dp(value: Int): Int = (resources.displayMetrics.density * value).roundToInt()
+internal fun Context.dp(value: Float): Int = (resources.displayMetrics.density * value).roundToInt()
 
-internal enum class BubbleState(val color: Int, val label: Int, val mark: String = "") {
-    IDLE(R.color.bubble_idle, R.string.start_recording),
-    RECORDING(R.color.bubble_red, R.string.stop_recording),
-    BUSY(R.color.bubble_amber, R.string.transcribing, "…"),
-    ERROR(R.color.bubble_red, R.string.bubble_error, "!"),
-    DONE(R.color.bubble_green, R.string.bubble_done, "✓"),
+internal enum class BubbleState(val label: Int, val mark: Int = 0) {
+    IDLE(R.string.start_recording),
+    RECORDING(R.string.stop_recording),
+    BUSY(R.string.transcribing, R.string.busy_mark),
+    ERROR(R.string.bubble_error, R.string.error_mark),
+    DONE(R.string.bubble_done, R.string.done_mark),
 }
 
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
@@ -33,11 +35,20 @@ internal class BubbleView(
 ) : FrameLayout(context) {
     private val label = TextView(context).apply {
         gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f)
+        setTextColor(context.getColor(R.color.text))
+        maxLines = 1
+        setAutoSizeTextTypeUniformWithConfiguration(7, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val disc = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+    private val outer = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setStroke(context.dp(1.5f), context.getColor(R.color.bg))
+    }
+    private val backgroundDrawable = LayerDrawable(arrayOf(outer, disc)).apply {
+        val inset = context.dp(1.5f)
+        setLayerInset(1, inset, inset, inset, inset)
+    }
     private var state: BubbleState? = null
     private var startX = 0f
     private var startY = 0f
@@ -48,7 +59,7 @@ internal class BubbleView(
 
     init {
         addView(label, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        background = disc
+        background = backgroundDrawable
         foregroundGravity = Gravity.CENTER
         elevation = context.dp(4).toFloat()
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -97,6 +108,13 @@ internal class BubbleView(
         render(BubbleState.IDLE)
     }
 
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (state == BubbleState.RECORDING) {
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, context.getString(R.string.cancel_recording)))
+        }
+    }
+
     override fun onDetachedFromWindow() = context.app.safe("Detach bubble view") {
         removeCallbacks(hold)
         super.onDetachedFromWindow()
@@ -105,12 +123,23 @@ internal class BubbleView(
     fun render(state: BubbleState, seconds: Long = 0) {
         if (state != this.state) {
             this.state = state
-            disc.setColor(context.getColor(state.color))
-            foreground = if (state == BubbleState.IDLE) context.getDrawable(R.drawable.ic_mic) else null
+            disc.setColor(context.getColor(when (state) {
+                BubbleState.IDLE, BubbleState.DONE -> R.color.line2
+                BubbleState.RECORDING, BubbleState.BUSY -> R.color.raise
+                BubbleState.ERROR -> R.color.red
+            }))
+            val active = state == BubbleState.RECORDING || state == BubbleState.BUSY
+            disc.setStroke(context.dp(if (active) 3 else 1), context.getColor(if (active) R.color.gold else R.color.ink2))
+            foreground = if (state == BubbleState.IDLE) context.getDrawable(R.drawable.ic_mic)?.apply { setTint(context.getColor(R.color.text)) } else null
             contentDescription = context.getString(state.label)
             isClickable = state == BubbleState.IDLE || state == BubbleState.RECORDING || state == BubbleState.ERROR
             isLongClickable = state == BubbleState.RECORDING
+            label.setTextColor(context.getColor(if (state == BubbleState.ERROR) R.color.bg else R.color.text))
         }
-        label.text = if (state == BubbleState.RECORDING) context.getString(R.string.elapsed, seconds) else state.mark
+        label.text = when (state) {
+            BubbleState.RECORDING -> context.getString(R.string.elapsed, seconds / 60, seconds % 60)
+            BubbleState.IDLE -> null
+            else -> context.getString(state.mark)
+        }
     }
 }

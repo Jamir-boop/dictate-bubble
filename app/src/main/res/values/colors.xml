@@ -1,6 +1,15 @@
 <resources>
-    <color name="bubble_idle">#243B62</color>
-    <color name="bubble_red">#A32032</color>
-    <color name="bubble_amber">#815000</color>
-    <color name="bubble_green">#1E6B4B</color>
+    <color name="bg">#0b0b0c</color>
+    <color name="panel">#111113</color>
+    <color name="raise">#161619</color>
+    <color name="border">#1e1e22</color>
+    <color name="line2">#2b2b31</color>
+    <color name="muted">#878790</color>
+    <color name="ink2">#b0b0b8</color>
+    <color name="text">#eeeef1</color>
+    <color name="gold">#ffb900</color>
+    <color name="onGold">#191100</color>
+    <color name="red">#f85149</color>
+    <color name="redPanel">#251517</color>
+    <color name="goldPanel">#24200f</color>
 </resources>

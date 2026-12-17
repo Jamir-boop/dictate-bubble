@@ -17,6 +17,7 @@ import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.Instant
+import java.util.concurrent.Executors
 
 internal val android.content.Context.app: App get() = applicationContext as App
 
@@ -28,6 +29,7 @@ class App : Application() {
     internal var bubble: BubbleService? = null
     internal val onChanged = mutableSetOf<() -> Unit>()
 
+    internal val diagnostics = Executors.newSingleThreadExecutor()
     private val logLock = Any()
     private val logFile get() = File(filesDir, "crash.json")
 
@@ -95,6 +97,8 @@ class App : Application() {
     }
 
     private fun readLog() = if (logFile.exists()) JSONArray(logFile.readText()) else JSONArray()
+
+    internal fun logEntryCount(): Int = synchronized(logLock) { readLog().length() }
 
     internal fun crashText(): String = synchronized(logLock) {
         val entries = readLog()

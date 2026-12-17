@@ -44,7 +44,7 @@ internal fun shouldFailOver(error: Throwable): Boolean =
 internal fun endpointErrors(errors: List<Pair<String, String>>): String =
     errors.joinToString("\n") { (host, error) -> "$host: ${error.replace(Regex("[\\r\\n]+"), " ")}" }
 
-internal fun nextAutoRetry(items: List<Item>, now: Long): Item? = items.filter {
-    it.status == Status.FAILED && it.networkFailure && it.autoRetries < 3 &&
-        now - it.createdAt in 0..86_400_000L
-}.maxByOrNull { it.createdAt }
+internal fun Item.pendingRetry(now: Long) = status == Status.FAILED && networkFailure && autoRetries < 3 &&
+    now - createdAt in 0..86_400_000L
+
+internal fun nextAutoRetry(items: List<Item>, now: Long): Item? = items.filter { it.pendingRetry(now) }.maxByOrNull { it.createdAt }

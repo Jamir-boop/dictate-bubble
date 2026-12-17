@@ -1,6 +1,8 @@
 package io.github.jamir_boop.dictatebubble
 
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
 import java.util.concurrent.Executors
 
 internal class Dictation(private val app: App) {
@@ -57,8 +59,9 @@ internal class Dictation(private val app: App) {
         start(id)
     }
 
-    fun canRetry(item: Item): Boolean = !busy && app.bubble?.recording != true &&
-        item.status != Status.RECORDING && audio(item).length() > 0
+    private var retryableIds = emptySet<String>()
+    fun canRetry(item: Item) = !busy && app.bubble?.recording != true && item.id in retryableIds
+    fun willRetry(item: Item, now: Long) = item.pendingRetry(now) && item.id in retryableIds
 
     // Try each recording only once per network event.
     private val attempted = mutableSetOf<String>()
@@ -72,7 +75,7 @@ internal class Dictation(private val app: App) {
 
     private fun retryNext() {
         app.main.removeCallbacks(resumeRetries)
-        val candidates = items.filter { it.networkFailure && it.id !in attempted && audio(it).length() > 0 }
+        val candidates = items.filter { it.id in retryableIds && it.id !in attempted }
         val item = nextAutoRetry(candidates, System.currentTimeMillis()) ?: return
         if (busy || app.bubble?.recording == true) {
             app.main.postDelayed(resumeRetries, 30_000)
@@ -140,7 +143,7 @@ internal class Dictation(private val app: App) {
             } else if (auto) {
                 app.copy(result.text, showToast = false)
                 app.safe("Recovery notification") { app.notifications.recovered(result.id, result.text) }
-                app.getString(R.string.recovered_note)
+                app.getString(R.string.recovered_note, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date()))
             } else {
                 app.bubble?.insert(result.text, retry) ?: run {
                     app.copy(result.text)
@@ -183,9 +186,14 @@ internal class Dictation(private val app: App) {
         if (auto) retryNext()
     }
 
-    private fun publish(rows: List<Item>) = onMain("Publish history") {
-        items = rows
-        app.changed()
+    private fun publish(rows: List<Item>) {
+        // Check files on the history worker, not when a row scrolls into view.
+        val retryable = rows.filter { it.status == Status.FAILED && audio(it).length() > 0 }.mapTo(mutableSetOf()) { it.id }
+        onMain("Publish history") {
+            items = rows
+            retryableIds = retryable
+            app.changed()
+        }
     }
 
     private fun publicError(e: Throwable) = redact(exceptionError(e), app.prefs.config().keys)

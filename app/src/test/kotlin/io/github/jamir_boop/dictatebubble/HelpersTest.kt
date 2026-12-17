@@ -9,6 +9,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HelpersTest {
+    @Test fun unchangedSettingsKeepStoredKeysAndHiddenCleanupValues() {
+        val stored = Config(Provider("https://one\nhttps://two", "whisper", "real-secret"), "en",
+            false, Provider("https://cleanup", "model", "cleanup-secret"), "prompt")
+        assertEquals(stored, configFromForm(stored, stored.transcription, stored.language, false, stored.cleanup, stored.prompt))
+        assertEquals(stored.copy(language = "es"), configFromForm(stored, stored.transcription, "es", false,
+            Provider("", "", ""), ""))
+    }
+
+    @Test fun historyMapsRealItemFieldsToDisplayStates() {
+        val item = Item("a", System.currentTimeMillis(), "a.ogg", 6200, Status.DONE, "text", note = "inserted with input connection")
+        assertEquals(DictationState.INSERTED, itemState(item))
+        assertEquals(DictationState.COPIED, itemState(item.copy(note = "copied to clipboard")))
+        assertEquals(DictationState.WILL_RETRY, itemState(item.copy(status = Status.FAILED, networkFailure = true, autoRetries = 1)))
+        assertEquals(DictationState.FAILED, itemState(item.copy(status = Status.FAILED, networkFailure = true, autoRetries = 3)))
+        val recovered = item.copy(note = "via server\nrecuperado automáticamente, copiado al portapapeles a las 8:49")
+        assertTrue(needsAttention(recovered))
+        assertEquals("8:49", recovered.recoveryTime())
+        assertEquals(DictationState.COPIED, itemState(recovered))
+        assertEquals("", item.copy(note = "recovered automatically, copied to clipboard").recoveryTime())
+        assertFalse(needsAttention(item.copy(note = "copiado al portapapeles")))
+        assertEquals(DictationState.SENDING, itemState(item.copy(status = Status.TRANSCRIBING)))
+    }
+
     @Test fun positionFitsEvenIfScreenIsTooSmall() {
         assertEquals(40, clampPosition(40, 200, 56))
         assertEquals(0, clampPosition(-2, 200, 56))
