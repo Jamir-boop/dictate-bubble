@@ -6,6 +6,8 @@
     <string name="recording_failed">Error de grabación</string>
     <string name="server_unreachable">No se pudo conectar con el servidor</string>
     <string name="server_error">El servidor devolvió un error (HTTP %1$s)</string>
+    <string name="server_refused_key">El servidor rechazó la clave de API (HTTP %1$s). Revisa la clave en Ajustes.</string>
+    <string name="server_failed">El servidor falló (HTTP %1$s). Inténtalo de nuevo más tarde.</string>
     <string name="transcription_failed">Error de transcripción</string>
     <string name="start_recording">Iniciar grabación</string>
     <string name="stop_recording">Detener grabación</string>
@@ -43,7 +45,7 @@
     <string name="state_inserted">Insertado</string>
     <string name="state_copied">Copiado</string>
     <string name="state_sending">Enviando</string>
-    <string name="state_will_retry">Reintento (%1$d de 3)</string>
+    <string name="state_will_retry">Se reintentará</string>
     <string name="state_failed">Error</string>
     <string name="state_recording">Grabando</string>
     <string name="status_ready">Listo</string>
@@ -51,7 +53,6 @@
     <string name="service_off_title">La burbuja está desactivada.</string>
     <string name="service_off_detail">Elige Dictate Bubble allí y actívalo.</string>
     <string name="open_accessibility_settings">Abrir ajustes de accesibilidad</string>
-    <string name="turn_on">Activar</string>
     <string name="service_stopped_title">La burbuja se detuvo.</string>
     <string name="service_stopped_detail">Android la detuvo. Permite el inicio automático para que vuelva a funcionar.</string>
     <string name="service_restarting_detail">Android la detuvo. Se está reiniciando.</string>
@@ -69,9 +70,14 @@
         <item quantity="one">%1$d dictado se enviará de nuevo cuando cambie la red</item>
         <item quantity="other">%1$d dictados se enviarán de nuevo cuando cambie la red</item>
     </plurals>
+    <plurals name="recent_failures">
+        <item quantity="one">%1$d dictado falló</item>
+        <item quantity="other">%1$d dictados fallaron</item>
+    </plurals>
     <string name="copy_dictation">Copiar dictado de las %1$s</string>
     <string name="retry_dictation">Reintentar dictado de las %1$s</string>
-    <string name="will_retry_note">Tu grabación está guardada. Se enviará de nuevo cuando cambie la red.</string>
+    <string name="will_retry_note">Guardado. Se enviará de nuevo automáticamente.</string>
+    <string name="automatic_try">Intento automático %1$d de 3</string>
     <string name="cleanup_failed_note">Error de limpieza, se conservó el texto original</string>
     <string name="recovered_note_at">Recuperado en el portapapeles a las %1$s</string>
 
@@ -86,6 +92,7 @@
     <string name="api_key">Clave de API</string>
     <string name="language">Idioma</string>
     <string name="language_helper">Déjalo en blanco para detectarlo automáticamente</string>
+    <string name="language_hint">Automático</string>
     <string name="cleanup">Corregir el texto con IA</string>
     <string name="base_url">Dirección</string>
     <string name="prompt">Instrucciones</string>
@@ -118,9 +125,11 @@
     <string name="no_errors">No hay errores.</string>
     <string name="copy_log">Copiar registro</string>
     <string name="clear">Borrar</string>
+    <string name="copy">Copiar</string>
+    <string name="close">Cerrar</string>
     <string name="clear_log_title">¿Borrar el registro de errores?</string>
     <string name="clear_log_detail">No se puede deshacer.</string>
     <string name="autostart_required">En HyperOS, activa el inicio automático para que la burbuja vuelva a funcionar si el sistema detiene la aplicación.</string>
-    <string name="not_opened">Sin abrir</string>
+    <string name="not_confirmed">Sin confirmar</string>
     <string name="recovered_legacy">Recuperado en el portapapeles</string>
 </resources>

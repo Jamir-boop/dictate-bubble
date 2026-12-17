@@ -13,8 +13,10 @@ import org.junit.Test
 class HelpersTest {
     @Test fun failureSentencePrioritizesNetworkThenHttpStatus() {
         assertEquals(R.string.server_unreachable to null, failureSentence("router: HTTP 503", true))
-        assertEquals(R.string.server_error to "401", failureSentence("HTTP 401: unauthorized", false))
-        assertEquals(R.string.server_error to "503", failureSentence("router: HTTP 503", false))
+        assertEquals(R.string.server_refused_key to "401", failureSentence("HTTP 401: unauthorized", false))
+        assertEquals(R.string.server_refused_key to "403", failureSentence("HTTP 403: forbidden", false))
+        assertEquals(R.string.server_failed to "503", failureSentence("router: HTTP 503", false))
+        assertEquals(R.string.server_error to "429", failureSentence("HTTP 429: slow down", false))
         assertEquals(R.string.transcription_failed to null, failureSentence("HTTP 1234", false))
     }
 
@@ -25,6 +27,16 @@ class HelpersTest {
         // Cursor in the middle of existing text: only the part before the cursor counts.
         assertTrue(committedTextArrived("start dictated", " dictated"))
         assertFalse(committedTextArrived("start dictated rest", " dictated"))
+    }
+
+    @Test fun homeCountsOnlyRecentFailuresThatWillNotRetry() {
+        val now = 100_000_000L
+        val failed = Item("a", now - 1_000, "a.ogg", 500, Status.FAILED)
+        val items = listOf(failed, failed.copy(id = "b"), failed.copy(id = "retry", networkFailure = true),
+            failed.copy(id = "old", createdAt = now - 86_400_000L), failed.copy(id = "done", status = Status.DONE),
+            failed.copy(id = "sending", status = Status.TRANSCRIBING))
+        assertEquals(2, recentFailures(items, now) { it.id == "retry" })
+        assertEquals(0, recentFailures(emptyList(), now) { false })
     }
 
     @Test fun unchangedSettingsKeepStoredKeysAndHiddenCleanupValues() {

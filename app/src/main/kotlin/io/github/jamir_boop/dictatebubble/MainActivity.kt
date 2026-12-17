@@ -66,7 +66,7 @@ class MainActivity : Activity() {
         root = column(this)
         root.setOnApplyWindowInsetsListener { view, insets ->
             val padding = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-            view.setPadding(dp(16) + padding.left, padding.top, dp(16) + padding.right, dp(16) + padding.bottom)
+            view.setPadding(padding.left, padding.top, padding.right, dp(16) + padding.bottom)
             WindowInsets.CONSUMED
         }
         setContentView(root)
@@ -103,10 +103,11 @@ class MainActivity : Activity() {
     private fun buildHome() {
         home = column(this)
         root.addView(home, matchWidth(1f))
-        home.addView(topBar(getString(R.string.app_name)) {
+        val bar = topBar(getString(R.string.app_name)) {
             it.addView(icon(this, R.drawable.ic_settings, getString(R.string.settings)) { showSettings() })
-        })
-        val body = scrolling(home)
+        }
+        home.addView(bar)
+        val body = scrolling(bar, home)
         homeStatus = column(this).also { body.addView(it) }
         body.addView(sectionTitle(this, R.string.recent))
         homeRows = column(this).also { body.addView(it) }
@@ -170,11 +171,16 @@ class MainActivity : Activity() {
         } else readyStatus(parent)
         val now = System.currentTimeMillis()
         val pending = app.dictation.items.count { app.dictation.willRetry(it, now) }
-        if (pending > 0) parent.addView(rowButton(this, getString(R.string.state_progress_symbol,
-            resources.getQuantityString(R.plurals.pending_retries, pending, pending)), chevron = true) { showHistory(true) }.apply {
-            setTextColor(getColor(R.color.gold))
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        val failed = recentFailures(app.dictation.items, now) { app.dictation.willRetry(it, now) }
+        if (pending > 0) attentionRow(parent, R.string.state_progress_symbol, R.plurals.pending_retries, pending, R.color.gold)
+        if (failed > 0) attentionRow(parent, R.string.state_failure_symbol, R.plurals.recent_failures, failed, R.color.red)
     }
+
+    private fun attentionRow(parent: LinearLayout, symbol: Int, words: Int, count: Int, color: Int) =
+        parent.addView(rowButton(this, getString(symbol, resources.getQuantityString(words, count, count)), chevron = true) {
+            showHistory(true)
+        }.apply { setTextColor(getColor(color)) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
 
     private fun readyStatus(parent: LinearLayout) {
         parent.addView(text(this).apply {
@@ -187,16 +193,18 @@ class MainActivity : Activity() {
         screen = Screen.HISTORY
         attentionOnly = attention
         root.removeAllViews()
-        root.addView(topBar(getString(R.string.history), back = true))
+        val bar = topBar(getString(R.string.history), back = true)
+        root.addView(bar)
         val body = column(this)
         root.addView(body, matchWidth(1f))
-        val chips = column(this, vertical = false).apply { setPadding(0, 0, 0, dp(12)) }
+        val chips = column(this, vertical = false).apply { setPadding(dp(16), 0, dp(16), dp(12)) }
         chips.addView(actionButton(this, R.string.filter_all) { attentionOnly = false; historyAdapter?.notifyDataSetChanged() })
         chips.addView(actionButton(this, R.string.filter_attention) { attentionOnly = true; historyAdapter?.notifyDataSetChanged() },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         body.addView(chips)
-        val empty = text(this, color = R.color.ink2).apply { gravity = Gravity.CENTER }
+        val empty = text(this, color = R.color.ink2).apply { gravity = Gravity.CENTER; setPadding(dp(16), 0, dp(16), 0) }
         val list = ListView(this)
+        keylineScroller(list, bar)
         list.divider = getDrawable(R.drawable.row_divider)
         list.dividerHeight = 1
         body.addView(empty, matchWidth(1f))
@@ -211,8 +219,9 @@ class MainActivity : Activity() {
         for (i in 0 until chips.childCount) chips.getChildAt(i).let { chip ->
             val selected = (i == 0) != attentionOnly
             chip.isSelected = selected
-            chip.background = panel(this, if (selected) R.color.border else R.color.bg, R.color.line2).apply { cornerRadius = dp(5).toFloat() }
-            (chip as Button).setTextColor(getColor(if (selected) R.color.text else R.color.ink2))
+            chip.background = panel(this, if (selected) R.color.border else R.color.bg, if (selected) R.color.text else R.color.border)
+                .apply { cornerRadius = dp(5).toFloat() }
+            (chip as Button).setTextColor(getColor(if (selected) R.color.text else R.color.muted))
         }
     }
 
@@ -236,13 +245,17 @@ class MainActivity : Activity() {
         screen = Screen.SETTINGS
         if (!detailsReturn) settingsExpanded = false
         root.removeAllViews()
-        root.addView(topBar(getString(R.string.settings), back = true) {
-            it.addView(text(this, 12f, R.color.ink2).apply {
+        // At large font the note goes under the title so the title keeps its size and line.
+        val largeFont = resources.configuration.fontScale >= 1.5f
+        val bar = topBar(getString(R.string.settings), back = true,
+            belowTitle = if (largeFont) text(this, 14f, R.color.muted).apply { setText(R.string.saves_automatically) } else null) {
+            if (!largeFont) it.addView(text(this, 12f, R.color.ink2).apply {
                 setText(R.string.saves_automatically)
                 gravity = Gravity.END
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        })
-        val body = scrolling()
+        }
+        root.addView(bar)
+        val body = scrolling(bar)
         val config = app.prefs.config()
         val uri = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         val password = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -251,7 +264,10 @@ class MainActivity : Activity() {
             uri or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         val model = labeledField(body, R.string.model, config.transcription.model)
         val key = labeledField(body, R.string.api_key, config.transcription.key, type = password)
-        val language = labeledField(body, R.string.language, config.language, R.string.language_helper)
+        val language = labeledField(body, R.string.language, config.language, R.string.language_helper).apply {
+            setHint(R.string.language_hint)
+            setHintTextColor(getColor(R.color.muted))
+        }
         body.addView(sectionTitle(this, R.string.section_cleanup))
         val checkedStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         val cleanupEnabled = Switch(this).apply {
@@ -259,8 +275,8 @@ class MainActivity : Activity() {
             setTextColor(getColor(R.color.text))
             minHeight = dp(48)
             isChecked = config.cleanupEnabled
-            thumbTintList = ColorStateList(checkedStates, intArrayOf(getColor(R.color.text), getColor(R.color.muted)))
-            trackTintList = ColorStateList(checkedStates, intArrayOf(getColor(R.color.ink2), getColor(R.color.line2)))
+            thumbTintList = ColorStateList(checkedStates, intArrayOf(getColor(R.color.text), getColor(R.color.ink2)))
+            trackTintList = ColorStateList(checkedStates, intArrayOf(getColor(R.color.ink2), getColor(R.color.muted)))
         }
         body.addView(cleanupEnabled)
         val cleanupFields = column(this).also { body.addView(it) }
@@ -324,13 +340,13 @@ class MainActivity : Activity() {
         }
         container.addView(rows)
         if (!serviceOn) rows.addView(checkRow(R.string.accessibility, if (health.enabled) R.string.stopped else R.string.off,
-            R.string.turn_on) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+            R.string.open_accessibility_settings) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
         if (!health.microphone) rows.addView(checkRow(R.string.microphone, R.string.not_granted,
             R.string.allow_microphone) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })
         if (!health.notifications) rows.addView(checkRow(R.string.notifications, R.string.not_granted,
             R.string.allow_notifications) { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) })
         if (!health.battery) rows.addView(checkRow(R.string.battery, R.string.restricted, R.string.remove_limits) { requestBatteryExemption() })
-        rows.addView(checkRow(R.string.autostart, if (health.autostart) R.string.opened else R.string.not_opened, R.string.open_settings,
+        rows.addView(checkRow(R.string.autostart, if (health.autostart) R.string.opened else R.string.not_confirmed, R.string.open_settings,
             listOf(text(this, 14f, R.color.muted).apply { setText(R.string.autostart_required); setPadding(0, dp(4), 0, 0) }), ::openAutostart))
         if (!health.selfHeal) {
             val command = text(this, 13f, R.color.ink2).apply {
@@ -339,18 +355,10 @@ class MainActivity : Activity() {
                 setTextIsSelectable(true)
                 setPadding(0, dp(4), 0, 0)
             }
-            lateinit var copy: Button
-            val resetCopy = Runnable { copy.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0) }
-            copy = actionButton(this, R.string.copy_command) {
-                app.copy(command.text.toString(), showToast = false)
-                copy.removeCallbacks(resetCopy)
-                copy.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_check, 0, 0, 0)
-                @Suppress("DEPRECATION")
-                copy.announceForAccessibility(getString(R.string.copied_announcement))
-                copy.postDelayed(resetCopy, 2_000)
-            }
+            val copy = copyButton(this, R.string.copy_command) { command.text.toString() }
+            // Always stacked so the command gets the full width.
             rows.addView(checkRow(getString(R.string.self_heal_optional), copy,
-                listOf(text(this, 14f, R.color.muted).apply { setText(R.string.self_heal_how); setPadding(0, dp(4), 0, 0) }, command)))
+                listOf(text(this, 14f, R.color.muted).apply { setText(R.string.self_heal_how); setPadding(0, dp(4), 0, 0) }, command), stack = true))
         }
     }
 
@@ -376,12 +384,13 @@ class MainActivity : Activity() {
         settingsScroll = root.getChildAt(1).scrollY
         screen = Screen.DETAILS
         root.removeAllViews()
-        root.addView(topBar(getString(R.string.error_log), back = true))
+        val bar = topBar(getString(R.string.error_log), back = true)
+        root.addView(bar)
         val log = column(this).apply {
             dividerDrawable = getDrawable(R.drawable.row_divider)
             showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
         }
-        root.addView(ScrollView(this).apply { addView(log) }, matchWidth(1f))
+        root.addView(ScrollView(this).apply { addView(log); keylineScroller(this, bar) }, matchWidth(1f))
         var raw = ""
         val copy = actionButton(this, R.string.copy_log, primary = true) { app.copy(raw, showToast = false) }
         copy.isEnabled = false
@@ -418,7 +427,7 @@ class MainActivity : Activity() {
         }
         val stack = resources.configuration.fontScale >= 1.5f
         root.addView(column(this, stack).apply {
-            setPadding(0, dp(16), 0, 0)
+            setPadding(dp(16), dp(16), dp(16), 0)
             addView(copy, if (stack) matchWidth() else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(clear, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 if (stack) topMargin = dp(16) else marginStart = dp(16)
@@ -433,23 +442,37 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun topBar(title: String, back: Boolean = false, trailing: (LinearLayout) -> Unit = {}) = column(this, false).apply {
+    private fun topBar(title: String, back: Boolean = false, belowTitle: View? = null,
+        trailing: (LinearLayout) -> Unit = {}) = column(this, false).apply {
         minimumHeight = dp(72)
         gravity = Gravity.CENTER_VERTICAL
+        // The back glyph is inset 16 dp inside its 48 dp button, so the button starts at the edge to put it on the keyline.
+        setPadding(if (back) 0 else dp(16), 0, dp(16), 0)
         if (back) addView(icon(this@MainActivity, R.drawable.ic_back, getString(R.string.back)) { navigateBack() })
-        addView(text(this@MainActivity, 21f).apply {
+        val heading = text(this@MainActivity, 21f).apply {
             text = title
             isAccessibilityHeading = true
             typeface = Typeface.DEFAULT_BOLD
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        addView(if (belowTitle == null) heading else column(this@MainActivity).apply { addView(heading); addView(belowTitle) },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         trailing(this)
     }
 
-    private fun scrolling(parent: LinearLayout = root) = column(this).also {
+    private fun scrolling(bar: View, parent: LinearLayout = root) = column(this).also {
         parent.addView(ScrollView(this).apply {
             isFillViewport = true
             addView(it, matchWidth())
+            keylineScroller(this, bar)
         }, matchWidth(1f))
+    }
+
+    // The keyline padding sits on the scroller so its scrollbar draws in the margin, not over rows and fields.
+    private fun keylineScroller(scroller: View, bar: View) {
+        scroller.setPadding(dp(16), 0, dp(16), 0)
+        scroller.scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
+        val line = getDrawable(R.drawable.top_bar_line)
+        scroller.setOnScrollChangeListener { view, _, _, _, _ -> bar.background = if (view.canScrollVertically(-1)) line else null }
     }
 
     private fun statusBand(title: Int, detail: Int, button: Int?, failure: Boolean = false, onAction: () -> Unit = {}) = column(this).apply {
@@ -467,8 +490,8 @@ class MainActivity : Activity() {
         checkRow(getString(R.string.row_detail, getString(label), getString(state)), actionButton(this, action, false, onAction), details)
 
     // One check: words on the left, its button on the right (below them at large font).
-    private fun checkRow(title: String, button: View, details: List<View>): LinearLayout {
-        val stack = resources.configuration.fontScale >= 1.5f
+    private fun checkRow(title: String, button: View, details: List<View>,
+        stack: Boolean = resources.configuration.fontScale >= 1.5f): LinearLayout {
         return column(this, stack).apply {
             isBaselineAligned = false
             setPadding(0, dp(12), 0, dp(12))

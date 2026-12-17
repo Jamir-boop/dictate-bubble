@@ -1,9 +1,11 @@
 package io.github.jamir_boop.dictatebubble
 
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.InputType
 import android.text.SpannableString
@@ -11,10 +13,12 @@ import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
+import android.view.Window
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.text.DateFormat
 import java.time.Instant
@@ -122,6 +126,22 @@ internal fun actionButton(context: Context, title: Int, primary: Boolean = false
     setOnClickListener { context.app.safe(context.getString(title), action) }
 }
 
+// Copies on tap and shows a check for 2 s, like the row Copy icon.
+internal fun copyButton(context: Context, title: Int, primary: Boolean = false, text: () -> String): Button {
+    lateinit var button: Button
+    val reset = Runnable { button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0) }
+    button = actionButton(context, title, primary) {
+        context.app.copy(text(), showToast = false)
+        button.removeCallbacks(reset)
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_check, 0, 0, 0)
+        @Suppress("DEPRECATION")
+        button.announceForAccessibility(context.getString(R.string.copied_announcement))
+        button.postDelayed(reset, 2_000)
+    }
+    button.compoundDrawableTintList = ColorStateList.valueOf(button.currentTextColor)
+    return button
+}
+
 internal fun labeledField(parent: LinearLayout, title: Int, value: String, helper: Int? = null,
     type: Int = InputType.TYPE_CLASS_TEXT) = EditText(parent.context).apply {
     id = View.generateViewId()
@@ -174,8 +194,12 @@ private val httpStatus = Regex("""HTTP (\d{3})\b""")
 
 internal fun failureSentence(error: String, networkFailure: Boolean): Pair<Int, String?> {
     if (networkFailure) return R.string.server_unreachable to null
-    val code = httpStatus.find(error)?.groupValues?.get(1)
-    return if (code != null) R.string.server_error to code else R.string.transcription_failed to null
+    val code = httpStatus.find(error)?.groupValues?.get(1) ?: return R.string.transcription_failed to null
+    return when {
+        code == "401" || code == "403" -> R.string.server_refused_key
+        code.startsWith('5') -> R.string.server_failed
+        else -> R.string.server_error
+    } to code
 }
 
 internal class DictationRow(context: Context) : LinearLayout(context) {
@@ -187,6 +211,8 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
     private val resetCopy = Runnable { copy.setImageResource(R.drawable.ic_copy) }
     private val timeFormat = DateFormat.getTimeInstance(DateFormat.SHORT)
     private lateinit var item: Item
+    private var timing = ""
+    private var willRetry = false
 
     init {
         setPadding(0, context.dp(16), 0, context.dp(13))
@@ -214,10 +240,56 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             }
         }
         // Keep the full error, provider and insertion notes available without crowding Recent.
-        setOnClickListener {
-            val details = listOf(item.text, item.error, item.note).filter { it.isNotEmpty() }.joinToString("\n")
-            AlertDialog.Builder(context).setTitle(meta.text).setMessage(details).setPositiveButton(android.R.string.ok, null).show()
+        setOnClickListener { context.app.safe("Dictation details") { showDetails() } }
+    }
+
+    private fun showDetails() {
+        val shown = item
+        val dialog = Dialog(context).apply { requestWindowFeature(Window.FEATURE_NO_TITLE) }
+        val content = column(context).apply {
+            addView(text(context, 14f, R.color.muted).apply { text = timing })
+            if (body.text.isNotEmpty()) addView(text(context).apply {
+                text = body.text
+                setTextIsSelectable(true)
+                setPadding(0, context.dp(8), 0, 0)
+            })
+            val details = listOfNotNull(if (willRetry) context.getString(R.string.automatic_try, shown.autoRetries + 1) else null,
+                shown.note, shown.error).filter { it.isNotEmpty() }.joinToString("\n")
+            if (details.isNotEmpty()) {
+                addView(View(context).apply { setBackgroundColor(context.getColor(R.color.border)) },
+                    LayoutParams(LayoutParams.MATCH_PARENT, 1).apply { topMargin = context.dp(16); bottomMargin = context.dp(16) })
+                addView(text(context, 13f, R.color.muted).apply { text = details; setTextIsSelectable(true) })
+            }
         }
+        val stack = context.resources.configuration.fontScale >= 1.5f
+        val buttons = column(context, !stack).apply {
+            gravity = Gravity.END
+            setPadding(0, context.dp(16), 0, 0)
+        }
+        fun add(button: View) = buttons.addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            if (buttons.childCount > 0) if (stack) topMargin = context.dp(8) else marginStart = context.dp(8)
+        })
+        add(actionButton(context, R.string.close) { dialog.dismiss() }.apply {
+            background = GradientDrawable().apply { cornerRadius = context.dp(8).toFloat() }
+        })
+        if (retry.visibility == VISIBLE) add(actionButton(context, R.string.retry) {
+            context.app.dictation.retry(shown.id)
+            dialog.dismiss()
+        }.apply { isEnabled = retry.isEnabled; alpha = retry.alpha })
+        if (shown.text.isNotEmpty()) add(copyButton(context, R.string.copy, primary = true) { shown.text })
+        dialog.setContentView(column(context).apply {
+            setPadding(context.dp(24), context.dp(24), context.dp(24), context.dp(24))
+            // Weight lets the text scroll while the buttons stay visible.
+            addView(ScrollView(context).apply { addView(content) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f))
+            addView(buttons, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        })
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.window?.apply {
+            setBackgroundDrawable(InsetDrawable(panel(context), context.dp(16)))
+            setElevation(0f)
+        }
+        dialog.show()
+        dialog.window?.setLayout(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
     }
 
     fun bind(item: Item) {
@@ -228,14 +300,14 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
         this.item = item
         val time = timeFormat.format(Date(item.createdAt))
         val state = itemState(item, context.app.dictation.willRetry(item, System.currentTimeMillis()))
-        val willRetry = state == DictationState.WILL_RETRY
+        willRetry = state == DictationState.WILL_RETRY
         val failed = state == DictationState.FAILED || willRetry
         val stateText = when (state) {
             DictationState.INSERTED -> context.getString(R.string.state_inserted)
             DictationState.COPIED -> context.getString(R.string.state_copied)
             DictationState.DONE -> null
             DictationState.SENDING -> context.getString(R.string.state_sending)
-            DictationState.WILL_RETRY -> context.getString(R.string.state_will_retry, item.autoRetries + 1)
+            DictationState.WILL_RETRY -> context.getString(R.string.state_will_retry)
             DictationState.FAILED -> context.getString(R.string.state_failed)
             DictationState.RECORDING -> context.getString(R.string.state_recording)
         }
@@ -252,7 +324,7 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             context.getString(sentence, code)
         } else item.text
         body.visibility = if (body.text.isEmpty()) GONE else VISIBLE
-        val timing = context.getString(R.string.row_timing, time, item.durationMs / 1000.0)
+        timing = context.getString(R.string.row_timing, time, item.durationMs / 1000.0)
         meta.text = if (markedState == null) timing else SpannableString(context.getString(R.string.row_detail, timing, markedState)).apply {
             val color = when (state) {
                 DictationState.FAILED -> R.color.red
