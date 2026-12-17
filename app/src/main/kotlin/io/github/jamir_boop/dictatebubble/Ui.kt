@@ -262,7 +262,7 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             }
         }
         val stack = context.resources.configuration.fontScale >= 1.5f
-        val buttons = column(context, !stack).apply {
+        val buttons = column(context, stack).apply {
             gravity = Gravity.END
             setPadding(0, context.dp(16), 0, 0)
         }
