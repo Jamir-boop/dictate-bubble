@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.jamir_boop.dictatebubble"
         minSdk = 33
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.3.3"
+        versionCode = 8
+        versionName = "0.3.4"
     }
 
     val signingFile = File(System.getProperty("user.home"), ".config/dictate-build/keystore.properties")
