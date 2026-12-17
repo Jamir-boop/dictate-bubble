@@ -172,8 +172,8 @@ class MainActivity : Activity() {
         val now = System.currentTimeMillis()
         val pending = app.dictation.items.count { app.dictation.willRetry(it, now) }
         val failed = recentFailures(app.dictation.items, now) { app.dictation.willRetry(it, now) }
-        if (pending > 0) attentionRow(parent, R.string.state_progress_symbol, R.plurals.pending_retries, pending, R.color.gold)
         if (failed > 0) attentionRow(parent, R.string.state_failure_symbol, R.plurals.recent_failures, failed, R.color.red)
+        if (pending > 0) attentionRow(parent, R.string.state_progress_symbol, R.plurals.pending_retries, pending, R.color.gold)
     }
 
     private fun attentionRow(parent: LinearLayout, symbol: Int, words: Int, count: Int, color: Int) =
@@ -340,15 +340,20 @@ class MainActivity : Activity() {
         }
         container.addView(rows)
         if (!serviceOn) rows.addView(checkRow(R.string.accessibility, if (health.enabled) R.string.stopped else R.string.off,
-            R.string.open_accessibility_settings) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+            R.string.open_accessibility_settings, listOf(text(this, 14f, R.color.muted).apply {
+                setText(R.string.accessibility_reason); setPadding(0, dp(4), 0, 0)
+            })) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
         if (!health.microphone) rows.addView(checkRow(R.string.microphone, R.string.not_granted,
             R.string.allow_microphone) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })
         if (!health.notifications) rows.addView(checkRow(R.string.notifications, R.string.not_granted,
             R.string.allow_notifications) { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) })
-        if (!health.battery) rows.addView(checkRow(R.string.battery, R.string.restricted, R.string.remove_limits) { requestBatteryExemption() })
-        rows.addView(checkRow(R.string.autostart, if (health.autostart) R.string.opened else R.string.not_confirmed, R.string.open_settings,
-            listOf(text(this, 14f, R.color.muted).apply { setText(R.string.autostart_required); setPadding(0, dp(4), 0, 0) }), onAction = ::openAutostart))
+        if (!health.battery) rows.addView(checkRow(R.string.battery, R.string.restricted, R.string.remove_limits,
+            listOf(text(this, 14f, R.color.muted).apply { setText(R.string.battery_reason); setPadding(0, dp(4), 0, 0) })) { requestBatteryExemption() })
+        rows.addView(checkRow(R.string.autostart, if (health.autostart) R.string.opened else R.string.not_confirmed, R.string.open_autostart_settings,
+            listOf(text(this, 14f, R.color.muted).apply { setText(R.string.autostart_required); setPadding(0, dp(4), 0, 0) }),
+            needed = !health.autostart, onAction = ::openAutostart))
         if (!health.selfHeal) {
+            container.addView(sectionTitle(this, R.string.optional).apply { setTextColor(getColor(R.color.muted)) })
             val command = text(this, 13f, R.color.ink2).apply {
                 setText(R.string.grant_command)
                 typeface = Typeface.MONOSPACE
@@ -356,7 +361,7 @@ class MainActivity : Activity() {
                 setPadding(0, dp(4), 0, 0)
             }
             val copy = copyButton(this, R.string.copy_command) { command.text.toString() }
-            rows.addView(checkRow(getString(R.string.self_heal_optional), copy,
+            container.addView(checkRow(getString(R.string.self_heal), copy,
                 listOf(text(this, 14f, R.color.muted).apply { setText(R.string.self_heal_how); setPadding(0, dp(4), 0, 0) }, command)))
         }
     }
@@ -486,13 +491,15 @@ class MainActivity : Activity() {
         if (button != null) addView(actionButton(this@MainActivity, button, true, onAction), matchWidth())
     }
 
-    private fun checkRow(label: Int, state: Int, action: Int, details: List<View> = emptyList(), onAction: () -> Unit) =
-        checkRow(getString(R.string.row_detail, getString(label), getString(state)), actionButton(this, action, false, onAction), details)
+    // A needed check gets the gold progress shape, like the summary line.
+    private fun checkRow(label: Int, state: Int, action: Int, details: List<View> = emptyList(), needed: Boolean = true, onAction: () -> Unit) =
+        checkRow(getString(R.string.row_detail, getString(label), getString(state)).let { if (needed) getString(R.string.state_progress_symbol, it) else it },
+            actionButton(this, action, false, onAction), details, if (needed) R.color.gold else R.color.text)
 
     // One check: its words, then its button below them, left-aligned.
-    private fun checkRow(title: String, button: View, details: List<View>) = column(this).apply {
+    private fun checkRow(title: String, button: View, details: List<View>, color: Int = R.color.text) = column(this).apply {
         setPadding(0, dp(12), 0, dp(12))
-        addView(text(this@MainActivity).apply { text = title })
+        addView(text(this@MainActivity, color = color).apply { text = title })
         details.forEach(::addView)
         addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(8)

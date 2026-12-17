@@ -104,11 +104,14 @@
         <item quantity="other">%1$d necesitan atención</item>
     </plurals>
     <string name="accessibility">Accesibilidad</string>
+    <string name="accessibility_reason">La burbuja lo necesita para mostrarse sobre el teclado e insertar texto.</string>
     <string name="microphone">Micrófono</string>
     <string name="notifications">Notificaciones</string>
     <string name="battery">Batería</string>
+    <string name="battery_reason">Sin esto, Android puede detener la burbuja en segundo plano.</string>
     <string name="autostart">Inicio automático</string>
-    <string name="self_heal_optional">Reiniciar tras un fallo (opcional)</string>
+    <string name="self_heal">Reiniciar tras un fallo</string>
+    <string name="optional">Opcional</string>
     <string name="self_heal_how">Ejecuta esto una vez desde un ordenador:</string>
     <string name="copy_command">Copiar comando</string>
     <string name="collapsed">Contraído</string>
@@ -118,7 +121,7 @@
     <string name="stopped">Detenido</string>
     <string name="restricted">Restringida</string>
     <string name="opened">Abierto</string>
-    <string name="open_settings">Abrir ajustes</string>
+    <string name="open_autostart_settings">Abrir ajustes de inicio automático</string>
     <string name="error_log">Registro de errores</string>
     <plurals name="log_entries">
         <item quantity="one">%1$d entrada</item>

@@ -212,6 +212,7 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
     private val timeFormat = DateFormat.getTimeInstance(DateFormat.SHORT)
     private lateinit var item: Item
     private var willRetry = false
+    private var failureWithText: String? = null
 
     init {
         setPadding(0, context.dp(16), 0, context.dp(13))
@@ -249,12 +250,16 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             addView(text(context, 14f, R.color.muted).apply { text = meta.text })
             if (body.text.isNotEmpty()) addView(text(context).apply {
                 text = body.text
+                setTextColor(body.textColors)
                 setTextIsSelectable(true)
                 setPadding(0, context.dp(8), 0, 0)
             })
             val triesLeft = (3 - shown.autoRetries).coerceAtLeast(1)
-            val details = listOfNotNull(if (willRetry) context.resources.getQuantityString(R.plurals.automatic_tries_left, triesLeft, triesLeft) else null,
-                shown.note, shown.error).filter { it.isNotEmpty() }.joinToString("\n")
+            listOfNotNull(failureWithText,
+                if (willRetry) context.resources.getQuantityString(R.plurals.automatic_tries_left, triesLeft, triesLeft) else null).forEach {
+                addView(text(context, 14f, R.color.ink2).apply { text = it; setPadding(0, context.dp(8), 0, 0) })
+            }
+            val details = listOf(shown.note, shown.error).filter { it.isNotEmpty() }.joinToString("\n")
             if (details.isNotEmpty()) {
                 addView(View(context).apply { setBackgroundColor(context.getColor(R.color.border)) },
                     LayoutParams(LayoutParams.MATCH_PARENT, 1).apply { topMargin = context.dp(16); bottomMargin = context.dp(16) })
@@ -303,7 +308,8 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             resetCopy.run()
         }
         this.item = item
-        val time = timeFormat.format(Date(item.createdAt))
+        // The phone font has no U+202F glyph, which the system format puts before "PM".
+        val time = timeFormat.format(Date(item.createdAt)).replace('\u202F', '\u00A0')
         val state = itemState(item, context.app.dictation.willRetry(item, System.currentTimeMillis()))
         willRetry = state == DictationState.WILL_RETRY
         val failed = state == DictationState.FAILED || willRetry
@@ -326,12 +332,15 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
         val failedWithoutText = failed && item.text.isEmpty()
         val (sentence, code) = failureSentence(item.error, item.networkFailure)
         val failure = if (failed) context.getString(sentence, code) else ""
+        failureWithText = if (failed && !failedWithoutText) failure else null
         body.text = if (failedWithoutText) failure else item.text
         // The failure sentence is not dictated text, so it does not use the text colour.
         body.setTextColor(context.getColor(if (failedWithoutText) R.color.ink2 else R.color.text))
         body.visibility = if (body.text.isEmpty()) GONE else VISIBLE
         val timing = context.getString(R.string.row_timing, time, item.durationMs / 1000.0)
-        meta.text = if (markedState == null) timing else SpannableString(context.getString(R.string.row_detail, timing, markedState)).apply {
+        // At large font (rowTextLines) the state gets its own line, so no separator ends a line.
+        meta.text = if (markedState == null) timing else SpannableString(if (body.maxLines > 2) "$timing\n$markedState"
+            else context.getString(R.string.row_detail, timing, markedState)).apply {
             val color = when (state) {
                 DictationState.FAILED -> R.color.red
                 DictationState.SENDING, DictationState.WILL_RETRY, DictationState.RECORDING -> R.color.gold
@@ -342,7 +351,7 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
         note.maxLines = if (failedWithoutText) body.maxLines else Int.MAX_VALUE
         note.ellipsize = if (failedWithoutText) TextUtils.TruncateAt.END else null
         note.text = buildList {
-            if (failed && !failedWithoutText) add(failure)
+            failureWithText?.let(::add)
             // The generic sentence says nothing about the cause, so the raw error stays for it.
             if (failedWithoutText && sentence == R.string.transcription_failed && item.error.isNotEmpty()) add(item.error)
             if (willRetry) add(context.getString(R.string.will_retry_note))

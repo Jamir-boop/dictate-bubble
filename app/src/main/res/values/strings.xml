@@ -113,11 +113,14 @@
         <item quantity="other">%1$d need attention</item>
     </plurals>
     <string name="accessibility">Accessibility</string>
+    <string name="accessibility_reason">The bubble needs this to show over the keyboard and insert text.</string>
     <string name="microphone">Microphone</string>
     <string name="notifications">Notifications</string>
     <string name="battery">Battery</string>
+    <string name="battery_reason">Without this, Android can stop the bubble in the background.</string>
     <string name="autostart">Autostart</string>
-    <string name="self_heal_optional">Restart after a crash (optional)</string>
+    <string name="self_heal">Restart after a crash</string>
+    <string name="optional">Optional</string>
     <string name="self_heal_how">Run this once from a computer:</string>
     <string name="copy_command">Copy command</string>
     <string name="collapsed">Collapsed</string>
@@ -127,7 +130,7 @@
     <string name="stopped">Stopped</string>
     <string name="restricted">Restricted</string>
     <string name="opened">Opened</string>
-    <string name="open_settings">Open settings</string>
+    <string name="open_autostart_settings">Open Autostart settings</string>
     <string name="error_log">Error log</string>
     <plurals name="log_entries">
         <item quantity="one">%1$d entry</item>
