@@ -211,7 +211,6 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
     private val resetCopy = Runnable { copy.setImageResource(R.drawable.ic_copy) }
     private val timeFormat = DateFormat.getTimeInstance(DateFormat.SHORT)
     private lateinit var item: Item
-    private var timing = ""
     private var willRetry = false
 
     init {
@@ -247,13 +246,14 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
         val shown = item
         val dialog = Dialog(context).apply { requestWindowFeature(Window.FEATURE_NO_TITLE) }
         val content = column(context).apply {
-            addView(text(context, 14f, R.color.muted).apply { text = timing })
+            addView(text(context, 14f, R.color.muted).apply { text = meta.text })
             if (body.text.isNotEmpty()) addView(text(context).apply {
                 text = body.text
                 setTextIsSelectable(true)
                 setPadding(0, context.dp(8), 0, 0)
             })
-            val details = listOfNotNull(if (willRetry) context.getString(R.string.automatic_try, shown.autoRetries + 1) else null,
+            val triesLeft = (3 - shown.autoRetries).coerceAtLeast(1)
+            val details = listOfNotNull(if (willRetry) context.resources.getQuantityString(R.plurals.automatic_tries_left, triesLeft, triesLeft) else null,
                 shown.note, shown.error).filter { it.isNotEmpty() }.joinToString("\n")
             if (details.isNotEmpty()) {
                 addView(View(context).apply { setBackgroundColor(context.getColor(R.color.border)) },
@@ -280,7 +280,12 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
         dialog.setContentView(column(context).apply {
             setPadding(context.dp(24), context.dp(24), context.dp(24), context.dp(24))
             // Weight lets the text scroll while the buttons stay visible.
-            addView(ScrollView(context).apply { addView(content) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f))
+            addView(ScrollView(context).apply {
+                // The end padding gives the outside scrollbar its own gutter beside the text.
+                setPadding(0, 0, context.dp(8), 0)
+                scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
+                addView(content)
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f))
             addView(buttons, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         })
         dialog.setCanceledOnTouchOutside(true)
@@ -319,12 +324,12 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
             }, it)
         }
         val failedWithoutText = failed && item.text.isEmpty()
-        body.text = if (failedWithoutText) {
-            val (sentence, code) = failureSentence(item.error, item.networkFailure)
-            context.getString(sentence, code)
-        } else item.text
+        val failure = if (failed) failureSentence(item.error, item.networkFailure).let { (sentence, code) -> context.getString(sentence, code) } else ""
+        body.text = if (failedWithoutText) failure else item.text
+        // The failure sentence is not dictated text, so it does not use the text colour.
+        body.setTextColor(context.getColor(if (failedWithoutText) R.color.ink2 else R.color.text))
         body.visibility = if (body.text.isEmpty()) GONE else VISIBLE
-        timing = context.getString(R.string.row_timing, time, item.durationMs / 1000.0)
+        val timing = context.getString(R.string.row_timing, time, item.durationMs / 1000.0)
         meta.text = if (markedState == null) timing else SpannableString(context.getString(R.string.row_detail, timing, markedState)).apply {
             val color = when (state) {
                 DictationState.FAILED -> R.color.red
@@ -336,7 +341,8 @@ internal class DictationRow(context: Context) : LinearLayout(context) {
         note.maxLines = if (failedWithoutText) body.maxLines else Int.MAX_VALUE
         note.ellipsize = if (failedWithoutText) TextUtils.TruncateAt.END else null
         note.text = buildList {
-            if (willRetry) add(context.getString(R.string.will_retry_note)) else if (item.error.isNotEmpty()) add(item.error)
+            if (failed && !failedWithoutText) add(failure)
+            if (willRetry) add(context.getString(R.string.will_retry_note))
             if (item.note.lineSequence().any { it.startsWith("cleanup failed:") || it.startsWith("error de limpieza:") }) {
                 add(context.getString(R.string.cleanup_failed_note))
             }

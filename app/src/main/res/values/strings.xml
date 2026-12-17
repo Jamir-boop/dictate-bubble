@@ -77,8 +77,8 @@
     <string name="battery_limited_detail">Remove them so Android does not stop the bubble.</string>
     <string name="remove_limits">Remove limits</string>
     <plurals name="pending_retries">
-        <item quantity="one">%1$d dictation will be sent again when the network changes</item>
-        <item quantity="other">%1$d dictations will be sent again when the network changes</item>
+        <item quantity="one">%1$d dictation will be sent again automatically</item>
+        <item quantity="other">%1$d dictations will be sent again automatically</item>
     </plurals>
     <plurals name="recent_failures">
         <item quantity="one">%1$d dictation failed</item>
@@ -87,7 +87,10 @@
     <string name="copy_dictation">Copy dictation from %1$s</string>
     <string name="retry_dictation">Retry dictation from %1$s</string>
     <string name="will_retry_note">Saved. It will be sent again automatically.</string>
-    <string name="automatic_try">Automatic try %1$d of 3</string>
+    <plurals name="automatic_tries_left">
+        <item quantity="one">%1$d automatic try left</item>
+        <item quantity="other">%1$d automatic tries left</item>
+    </plurals>
     <string name="cleanup_failed_note">Cleanup failed, original text kept</string>
     <string name="recovered_note_at">Recovered to clipboard at %1$s</string>
     <string name="saves_automatically">Saves automatically</string>
@@ -100,7 +103,6 @@
     <string name="model">Model</string>
     <string name="api_key">API key</string>
     <string name="language">Language</string>
-    <string name="language_helper">Leave blank to detect automatically</string>
     <string name="language_hint">Automatic</string>
     <string name="cleanup">Tidy up text with AI</string>
     <string name="base_url">Address</string>

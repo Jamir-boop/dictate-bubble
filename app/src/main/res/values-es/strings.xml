@@ -67,8 +67,8 @@
     <string name="battery_limited_detail">Quítalos para que Android no detenga la burbuja.</string>
     <string name="remove_limits">Quitar límites</string>
     <plurals name="pending_retries">
-        <item quantity="one">%1$d dictado se enviará de nuevo cuando cambie la red</item>
-        <item quantity="other">%1$d dictados se enviarán de nuevo cuando cambie la red</item>
+        <item quantity="one">%1$d dictado se enviará de nuevo automáticamente</item>
+        <item quantity="other">%1$d dictados se enviarán de nuevo automáticamente</item>
     </plurals>
     <plurals name="recent_failures">
         <item quantity="one">%1$d dictado falló</item>
@@ -77,7 +77,10 @@
     <string name="copy_dictation">Copiar dictado de las %1$s</string>
     <string name="retry_dictation">Reintentar dictado de las %1$s</string>
     <string name="will_retry_note">Guardado. Se enviará de nuevo automáticamente.</string>
-    <string name="automatic_try">Intento automático %1$d de 3</string>
+    <plurals name="automatic_tries_left">
+        <item quantity="one">Queda %1$d intento automático</item>
+        <item quantity="other">Quedan %1$d intentos automáticos</item>
+    </plurals>
     <string name="cleanup_failed_note">Error de limpieza, se conservó el texto original</string>
     <string name="recovered_note_at">Recuperado en el portapapeles a las %1$s</string>
 
@@ -91,7 +94,6 @@
     <string name="model">Modelo</string>
     <string name="api_key">Clave de API</string>
     <string name="language">Idioma</string>
-    <string name="language_helper">Déjalo en blanco para detectarlo automáticamente</string>
     <string name="language_hint">Automático</string>
     <string name="cleanup">Corregir el texto con IA</string>
     <string name="base_url">Dirección</string>
