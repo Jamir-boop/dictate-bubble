@@ -27,6 +27,10 @@ class HelpersTest {
         // Cursor in the middle of existing text: only the part before the cursor counts.
         assertTrue(committedTextArrived("start dictated", " dictated"))
         assertFalse(committedTextArrived("start dictated rest", " dictated"))
+        // A long dictation is confirmed by its last 32 characters, even when the editor returns only those.
+        val long = " " + "word ".repeat(400) + "end."
+        assertTrue(committedTextArrived(long.takeLast(33), long))
+        assertFalse(committedTextArrived(long.dropLast(1).takeLast(33), long))
     }
 
     @Test fun homeCountsOnlyRecentFailuresThatWillNotRetry() {

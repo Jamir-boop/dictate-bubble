@@ -54,5 +54,8 @@ internal fun recentFailures(items: List<Item>, now: Long, willRetry: (Item) -> B
     items.count { it.status == Status.FAILED && !willRetry(it) && it.createdAt > now - 86_400_000L }
 
 // A field that hides or reformats its text reads as not arrived; that false "Copied" is accepted.
+// Only the tail is compared: an editor may return less text than asked for after a long dictation.
+internal const val CONFIRM_TAIL = 32
+
 internal fun committedTextArrived(beforeCursor: CharSequence?, committed: String): Boolean =
-    beforeCursor?.endsWith(committed) == true
+    beforeCursor?.endsWith(committed.takeLast(CONFIRM_TAIL)) == true

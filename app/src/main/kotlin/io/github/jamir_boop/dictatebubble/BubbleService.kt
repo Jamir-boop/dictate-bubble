@@ -299,7 +299,7 @@ class BubbleService : AccessibilityService() {
                         val inserted = withLeadingSpace(text, textBeforeCursor(connection, 1)?.lastOrNull()?.toString())
                         connection.commitText(inserted, 1, null)
                         committed = true
-                        if (committedTextArrived(textBeforeCursor(connection, inserted.length + 1), inserted)) {
+                        if (committedTextArrived(textBeforeCursor(connection, CONFIRM_TAIL + 1), inserted)) {
                             return getString(R.string.inserted_connection)
                         }
                         app.log("Insert not confirmed")
